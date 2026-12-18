@@ -524,3 +524,10 @@ func processParents() (map[int]int, error) {
 func leaderBindings(keybind.Key, func(id, name string) []string) [][]string {
 	return nil
 }
+
+// prefixLeaderBindings is none on psmux, like leaderBindings.
+func prefixLeaderBindings(keybind.Key, func(id, name string) []string) [][]string {
+	return nil
+}
+
+func prefixDefaults(string) [][]string { return nil }

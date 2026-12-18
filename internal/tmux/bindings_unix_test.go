@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/YoanWai/agent-manager/internal/keybind"
 )
 
 // attachedClient attaches a real client to session id from a pane of a
@@ -196,12 +198,69 @@ func TestLeaderInAnAttachedSessionRequestsAJump(t *testing.T) {
 	}
 	driver.ClearRequest(id)
 
-	exec.Command(Binary, SocketArgs(testSocket+"outer", "kill-session", "-t", "term")...).Run()
+	// The outer server exits with its last session; a new one started
+	// before it is gone fails with "server exited unexpectedly".
+	exec.Command(Binary, SocketArgs(testSocket+"outer", "kill-server")...).Run()
+	waitFor(t, "the outer terminal to close", func() bool {
+		return exec.Command(Binary, SocketArgs(testSocket+"outer", "list-sessions")...).Run() != nil
+	})
 	press, attached = attachedClient(t, driver, id)
 	press("C-b")
 	press("w")
 	waitFor(t, "ctrl+b w to detach", func() bool { return !attached() })
 	if got, err := driver.PendingRequest(id); err != nil || got != RequestWaiting {
 		t.Fatalf("request = %q, %v; want %q", got, err, RequestWaiting)
+	}
+}
+
+// A leader that is tmux's own prefix, as ctrl+a is for a tmux.conf that
+// moves the prefix there, still jumps: tmux takes the prefix first, so the
+// jump keys live in its prefix table. Moving the leader off gives the
+// prefix table back its defaults.
+func TestALeaderOnTheTmuxPrefixRequestsAJump(t *testing.T) {
+	driver := requireTmux(t)
+	if out, err := tmuxCmd("set-option", "-g", "prefix", "C-a").CombinedOutput(); err != nil {
+		t.Fatalf("set prefix: %v: %s", err, out)
+	}
+	t.Cleanup(func() { tmuxCmd("set-option", "-gu", "prefix").Run() })
+	id := "prefixleader" + strings.ReplaceAll(time.Now().Format("150405.000000"), ".", "")
+	if err := driver.Create(id, paneDir(), "cat -v", nil, 100, 30); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	t.Cleanup(func() { driver.Kill(id); driver.ClearRequest(id) })
+	driver.SetSessionKeys(keybind.DefaultSession().With(keybind.Leader, bindingOf(t, "ctrl+a")))
+	t.Cleanup(func() { driver.SetSessionKeys(keybind.DefaultSession()); driver.EnsureBindings() })
+	if err := driver.EnsureBindings(); err != nil {
+		t.Fatalf("EnsureBindings: %v", err)
+	}
+
+	press, attached := attachedClient(t, driver, id)
+	press("C-a")
+	press("C-a")
+	waitFor(t, "ctrl+a twice to reach the agent", func() bool {
+		out, err := driver.capturePlainContext(context.Background(), PaneTarget(id))
+		if err != nil {
+			t.Fatalf("capture: %v", err)
+		}
+		return strings.Contains(out, "^A")
+	})
+	if !attached() {
+		t.Fatal("ctrl+a twice left the session")
+	}
+	press("C-a")
+	press("4")
+	waitFor(t, "ctrl+a 4 to detach", func() bool { return !attached() })
+	if got, err := driver.PendingRequest(id); err != nil || got != RequestJump+"4" {
+		t.Fatalf("request = %q, %v; want %q", got, err, RequestJump+"4")
+	}
+	driver.ClearRequest(id)
+
+	driver.SetSessionKeys(keybind.DefaultSession())
+	if err := driver.EnsureBindings(); err != nil {
+		t.Fatalf("EnsureBindings: %v", err)
+	}
+	out, err := tmuxCmd("list-keys", "-T", "prefix", "4").CombinedOutput()
+	if err != nil || !strings.Contains(string(out), "select-window -t :=4") || strings.Contains(string(out), "if-shell") {
+		t.Fatalf("prefix 4 after the leader moved off = %q, %v", out, err)
 	}
 }

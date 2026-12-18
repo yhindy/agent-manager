@@ -429,3 +429,35 @@ func leaderBindings(key keybind.Key, request func(id, name string) []string) [][
 	)
 	return commands
 }
+
+// prefixLeaderBindings puts the leader's keys in tmux's prefix table, for a
+// leader that is the prefix itself. Outside a managed session each key does
+// what tmux does by default.
+func prefixLeaderBindings(key keybind.Key, request func(id, name string) []string) [][]string {
+	owned := func(name, req string, otherwise ...string) []string {
+		command := []string{"bind-key", "-T", "prefix", name, "if-shell", "-F", ownedBindingTest, strings.Join(request("", req), " ")}
+		return append(command, otherwise...)
+	}
+	commands := make([][]string, 0, 12)
+	for digit := '1'; digit <= '9'; digit++ {
+		commands = append(commands, owned(string(digit), RequestJump+string(digit), "select-window -t :="+string(digit)))
+	}
+	return append(commands,
+		owned("w", RequestWaiting, "choose-tree -Zw"),
+		owned("Tab", RequestWaiting),
+		[]string{"bind-key", "-T", "prefix", key.Tmux(), "send-prefix"},
+	)
+}
+
+// prefixDefaults gives the prefix table back what prefixLeaderBindings took.
+func prefixDefaults(leader string) [][]string {
+	commands := make([][]string, 0, 12)
+	for digit := '1'; digit <= '9'; digit++ {
+		commands = append(commands, []string{"bind-key", "-T", "prefix", string(digit), "select-window -t :=" + string(digit)})
+	}
+	return append(commands,
+		[]string{"bind-key", "-T", "prefix", "w", "choose-tree -Zw"},
+		[]string{"unbind-key", "-T", "prefix", "Tab"},
+		[]string{"unbind-key", "-T", "prefix", leader},
+	)
+}

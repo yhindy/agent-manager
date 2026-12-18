@@ -1,6 +1,7 @@
 package tmux
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/YoanWai/agent-manager/internal/keybind"
@@ -207,6 +208,7 @@ func (d *Driver) ensureBindingsIn(id string) error {
 		bound = append(bound, key.Tmux())
 		commands = append(commands, leader...)
 	}
+	commands = append(commands, d.leaderOnPrefix(id, keys)...)
 	commands = append(commands, promptHeadBinding(d.promptHeadCheck())...)
 	commands = append(commands, recordRootBindings(bound)...)
 	// Restore the standard fallback when the prefix shadows a direct binding.
@@ -258,4 +260,42 @@ func sanitizeFormat(s string) string {
 		return r
 	}, s)
 	return strings.ReplaceAll(s, "#", "##")
+}
+
+// leaderOnPrefix lets a leader that is also tmux's prefix work while
+// attached. tmux takes its prefix ahead of the root table, so the root
+// binding never fires; the prefix table answers 1-9, w and Tab instead, in
+// managed sessions only. The key it went on is recorded, so a later run
+// with another leader gives the prefix table back its defaults.
+func (d *Driver) leaderOnPrefix(id string, keys keybind.Table) [][]string {
+	var prefixes []string
+	if pinned := d.tmuxPrefixKeys(); len(pinned) > 0 {
+		for _, key := range pinned {
+			prefixes = append(prefixes, key.Tmux())
+		}
+	} else {
+		for _, option := range []string{"prefix", "prefix2"} {
+			if value, err := d.runIn(id, "show-options", "-g", "-v", option); err == nil {
+				prefixes = append(prefixes, keyOption(value))
+			}
+		}
+	}
+	var commands [][]string
+	if was, err := d.runIn(id, "show-options", "-g", "-v", "-q", leaderPrefixOption); err == nil && strings.TrimSpace(was) != "" {
+		commands = append(commands, prefixDefaults(strings.TrimSpace(was))...)
+		commands = append(commands, []string{"set-option", "-gu", leaderPrefixOption})
+	}
+	for _, key := range keys.Binding(keybind.Leader).Keys() {
+		if !slices.Contains(prefixes, key.Tmux()) {
+			continue
+		}
+		leader := prefixLeaderBindings(key, d.requestAction)
+		if len(leader) == 0 {
+			continue
+		}
+		commands = append(commands, leader...)
+		commands = append(commands, []string{"set-option", "-g", leaderPrefixOption, key.Tmux()})
+		break
+	}
+	return commands
 }

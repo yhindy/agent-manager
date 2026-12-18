@@ -52,6 +52,9 @@ const (
 // leaderTable is the key table the leader opens inside an attached session.
 const leaderTable = "am_leader"
 
+// leaderPrefixOption records the prefix key the leader's bindings went on.
+const leaderPrefixOption = "@am_leader_prefix"
+
 type Driver struct {
 	bin    string
 	socket string
