@@ -40,11 +40,15 @@ func TestLeaderDigitSelectsThatAgentOfTheList(t *testing.T) {
 
 func TestLeaderWCyclesAgentsWaitingOnTheUser(t *testing.T) {
 	m := shotModel()
+	foreground := m.gens.foreground
 	var visited []string
 	for range 4 {
 		pressLeader(t, m, digit('w'))
 		sess, _ := m.selected()
 		visited = append(visited, sess.Name)
+		if m.focused() || m.gens.foreground != foreground {
+			t.Fatalf("w opened %q; it should only select it", sess.Name)
+		}
 	}
 	want := []string{"flaky-e2e", "db-migrations", "auth-refresh", "flaky-e2e"}
 	if strings.Join(visited, " ") != strings.Join(want, " ") {

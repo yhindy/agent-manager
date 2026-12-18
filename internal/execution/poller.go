@@ -90,6 +90,9 @@ type Runner struct {
 	// waitingScreens is the screen each session last derived waiting on,
 	// which an acknowledgement holds idle until the screen changes.
 	waitingScreens map[string]uint64
+	// ackedScreens is the acknowledged screen each session last saved to
+	// the store, so the save happens once per acknowledgement.
+	ackedScreens map[string]uint64
 	// heartbeatAt is when this manager last tried to claim the store and
 	// stamp its liveness row.
 	heartbeatAt time.Time

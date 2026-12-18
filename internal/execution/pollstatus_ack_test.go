@@ -68,3 +68,30 @@ func TestAckedWaitingHoldsIdleThroughStatusLineTicks(t *testing.T) {
 		t.Fatalf("a new dialog below the input box should derive waiting again, got %q", got)
 	}
 }
+
+// A manager started after the ack holds no screens in memory: the screen
+// the ack dismissed stays idle, and a different one is a new prompt.
+func TestAckedWaitingHoldsIdleAcrossARestart(t *testing.T) {
+	m := buildModel(t)
+	sess := store.Session{ID: "ackwait04", Tool: "claude-hooked"}
+	pane := "Run the tests?\nEnter to confirm\n❯ \n"
+	writeHookStatus(t, m, sess.ID, status.Finished)
+	if got := deriveStatus(t, m, sess, pane, true); got != status.Waiting {
+		t.Fatalf("the prompt should derive waiting, got %q", got)
+	}
+	sess.Status, sess.Acked = status.Idle, true
+	if got := deriveStatus(t, m, sess, pane, true); got != status.Idle {
+		t.Fatalf("an acked waiting screen should hold idle, got %q", got)
+	}
+
+	clear(m.poller.waitingScreens)
+	clear(m.poller.ackedScreens)
+	if got := deriveStatus(t, m, sess, pane, true); got != status.Idle {
+		t.Fatalf("after a restart the acked screen should still hold idle, got %q", got)
+	}
+	clear(m.poller.waitingScreens)
+	next := "Run the tests?\nyes\nDelete the cache?\nEnter to confirm\n❯ \n"
+	if got := deriveStatus(t, m, sess, next, true); got != status.Waiting {
+		t.Fatalf("a prompt the ack never saw should derive waiting, got %q", got)
+	}
+}

@@ -1,6 +1,7 @@
 package execution
 
 import (
+	"strconv"
 	"time"
 
 	"github.com/YoanWai/agent-manager/internal/hooks"
@@ -40,11 +41,46 @@ func (p *Runner) derivePaneStatus(sess store.Session, pane string, agentAlive bo
 		return newStatus, err
 	}
 	screen := hashString(p.waitingScreen(sess.Tool, pane))
-	if held, ok := p.waitingScreens[sess.ID]; ok && held == screen && sess.Acked {
+	held, ok := p.waitingScreens[sess.ID]
+	if !ok && sess.Acked && p.savedAckedScreen(sess.ID) == screen {
+		held, ok = screen, true
+	}
+	if ok && held == screen && sess.Acked {
+		p.waitingScreens[sess.ID] = screen
+		p.saveAckedScreen(sess.ID, screen)
 		return status.Idle, nil
 	}
 	p.waitingScreens[sess.ID] = screen
 	return newStatus, nil
+}
+
+// ackScreenSetting keeps the screen an acknowledgement dismissed, since the
+// runner holds screens in memory and a manager started after the ack would
+// otherwise read the same prompt as new and bring it back as waiting.
+func ackScreenSetting(id string) string { return "ack_screen." + id }
+
+func (p *Runner) savedAckedScreen(id string) uint64 {
+	if p.store == nil {
+		return 0
+	}
+	saved, err := p.store.Setting(ackScreenSetting(id))
+	if err != nil || saved == "" {
+		return 0
+	}
+	hash, err := strconv.ParseUint(saved, 16, 64)
+	if err != nil {
+		return 0
+	}
+	return hash
+}
+
+func (p *Runner) saveAckedScreen(id string, screen uint64) {
+	if p.store == nil || p.ackedScreens[id] == screen {
+		return
+	}
+	if p.store.SetSetting(ackScreenSetting(id), strconv.FormatUint(screen, 16)) == nil {
+		p.ackedScreens[id] = screen
+	}
 }
 
 // waitingScreen is what a waiting session asks the user: the conversation
