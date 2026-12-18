@@ -329,6 +329,9 @@ func (r renderer) menuButton(selected bool, background string) string {
 
 func (r renderer) renderTreeRow(row treeRow, selected bool, width, index int, background string) renderedTreeRow {
 	pad := strings.Repeat(" ", railInset)
+	if r.slots != nil {
+		pad = strings.Repeat(" ", slotColumn) + pad
+	}
 	guides := r.treeGuidesAt(index)
 	trail := r.treeGuideTrail(index)
 	if r.renaming(row) {
@@ -449,10 +452,7 @@ func (r renderer) renderSession(row treeRow, selected bool, width int, pad, guid
 	if selected {
 		nameStyle = lipgloss.NewStyle().Foreground(lipgloss.Color(r.ctx.Theme.Bright)).Bold(true)
 	}
-	lead := pad + guides + r.sessionGlyph(session) + " "
-	if slot, ok := r.slots[session.ID]; ok && row.host == "" {
-		lead += r.palette.subtle.Render(strconv.Itoa(slot)) + " "
-	}
+	lead := r.slotMark(session, row, pad) + guides + r.sessionGlyph(session) + " "
 	handle := r.rowHandle(row, selected)
 	focus := ""
 	if selected && r.ctx.Focused {
@@ -642,3 +642,17 @@ func withRowHandle(text, lead, handle string) renderedTreeRow {
 }
 
 func (r renderer) chrome() presentation.ChromeSet { return presentation.ChromeFor(r.ctx.GlyphMode) }
+
+// slotColumn is the width of the agent numbers down the rail's left edge.
+const slotColumn = 2
+
+// slotMark puts the session's number, the one the leader key jumps to, at
+// the left edge of pad, where the rail keeps a column for it.
+func (r renderer) slotMark(session Session, row treeRow, pad string) string {
+	slot, ok := r.slots[session.ID]
+	if !ok || row.host != "" || len(pad) < slotColumn {
+		return pad
+	}
+	style := lipgloss.NewStyle().Foreground(lipgloss.Color(r.ctx.Theme.Accent))
+	return style.Render(strconv.Itoa(slot)) + pad[1:]
+}
