@@ -1,6 +1,9 @@
 package runtime
 
 import (
+	"strconv"
+	"strings"
+
 	"github.com/YoanWai/agent-manager/internal/tmux"
 	tea "github.com/charmbracelet/bubbletea"
 )
@@ -38,6 +41,10 @@ type DetachHost interface {
 	Focused(sessionID string) bool
 	Review(sessionID string) tea.Cmd
 	Editor(sessionID string) tea.Cmd
+	// Jump attaches the nth agent of the list, from 1.
+	Jump(n int) tea.Cmd
+	// NextWaiting attaches the next agent after this one that waits on the user.
+	NextWaiting(sessionID string) tea.Cmd
 }
 
 // ApplyDetach opens the view a session asked for before it detached. The
@@ -64,6 +71,16 @@ func ApplyDetach(h DetachHost, request DetachRequest, result Detach, err error) 
 		h.Warn("the " + result.Request + " asked for in " + h.Name(request.SessionID) + " did not open: something else took the screen first; ask again")
 		h.Refresh()
 		return nil
+	}
+	// The leader's requests leave the session they came from, so they run
+	// whether or not that session is still in the list.
+	if digit, ok := strings.CutPrefix(result.Request, tmux.RequestJump); ok {
+		if n, err := strconv.Atoi(digit); err == nil {
+			return h.Jump(n)
+		}
+	}
+	if result.Request == tmux.RequestWaiting {
+		return h.NextWaiting(request.SessionID)
 	}
 	if !h.Focused(request.SessionID) {
 		h.ReportErr("the session that asked for it has left the list")

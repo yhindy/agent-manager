@@ -246,14 +246,14 @@ func TestTheTmuxPrefixRoundTripsThroughTheStore(t *testing.T) {
 	if got := loaded.Binding(keybind.TmuxPrefix).Label(); got != "" {
 		t.Fatalf("an older table should leave tmux_prefix off, got %q", got)
 	}
-	keys := loaded.With(keybind.TmuxPrefix, bindingOf(t, "ctrl+b", "f12"))
+	keys := loaded.With(keybind.TmuxPrefix, bindingOf(t, "ctrl+t", "f12"))
 	if err := st.SetKeys(keys); err != nil {
 		t.Fatalf("SetKeys: %v", err)
 	}
 	if !sessionKeys(t, st).Equal(keys) {
 		t.Fatalf("reloaded tmux_prefix = %q", sessionKeys(t, st).Binding(keybind.TmuxPrefix).Label())
 	}
-	if err := st.SetKeys(keys.With(keybind.TmuxPrefix, bindingOf(t, "ctrl+b", "f12", "f11"))); err == nil || !strings.Contains(err.Error(), "takes one key or two") {
+	if err := st.SetKeys(keys.With(keybind.TmuxPrefix, bindingOf(t, "ctrl+t", "f12", "f11"))); err == nil || !strings.Contains(err.Error(), "takes one key or two") {
 		t.Fatalf("err = %v, want the two-key rule", err)
 	}
 }

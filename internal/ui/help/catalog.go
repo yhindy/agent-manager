@@ -283,6 +283,14 @@ func sessionHelpRows(keys keybind.Table, arrowStep, attachedBack bool, mouseRows
 	if label := keys.Binding(keybind.TmuxPrefix).Label(); label != "" {
 		rows = append(rows, [2]string{label, "attached: tmux's prefix, in place of yours"})
 	}
+	if leader := keys.Binding(keybind.Leader).Keys(); len(leader) > 0 {
+		label := leader[0].Tea()
+		rows = append(rows,
+			[2]string{label + " 1-9", "open the agent with that number in the list"},
+			[2]string{label + " w", "the next agent waiting on you; repeat to cycle"},
+			[2]string{label + " " + label, "send " + label + " to the agent"},
+		)
+	}
 	rows = append(rows, [2]string{"pgup/pgdn", "focused: scroll the pane's history on its normal screen"})
 	return append(rows, mouseRows...)
 }

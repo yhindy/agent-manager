@@ -518,3 +518,9 @@ func processParents() (map[int]int, error) {
 	}
 	return parents, nil
 }
+
+// leaderBindings is none on psmux, whose bindings cannot open a key table;
+// there the leader works on the manager's list and in a focused session.
+func leaderBindings(keybind.Key, func(id, name string) []string) [][]string {
+	return nil
+}

@@ -411,3 +411,21 @@ func processParents() (map[int]int, error) {
 	}
 	return parents, nil
 }
+
+// leaderBindings fills the table the leader opens in an attached session:
+// 1-9 and w detach with the request the manager carries out, and the
+// leader again reaches the agent as itself. Any other key leaves the table
+// unanswered, as tmux's own prefix does.
+func leaderBindings(key keybind.Key, request func(id, name string) []string) [][]string {
+	commands := make([][]string, 0, 12)
+	for digit := '1'; digit <= '9'; digit++ {
+		commands = append(commands, []string{"bind-key", "-T", leaderTable, string(digit), strings.Join(request("", RequestJump+string(digit)), " ")})
+	}
+	waiting := strings.Join(request("", RequestWaiting), " ")
+	commands = append(commands,
+		[]string{"bind-key", "-T", leaderTable, "w", waiting},
+		[]string{"bind-key", "-T", leaderTable, "Tab", waiting},
+		[]string{"bind-key", "-T", leaderTable, key.Tmux(), "send-keys " + strings.ReplaceAll(key.Tmux(), `\`, `\\`)},
+	)
+	return commands
+}

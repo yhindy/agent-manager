@@ -98,6 +98,8 @@ type layoutState struct {
 type focusState struct {
 	pane    uifocus.Model
 	runtime focusruntime.State
+	// leaderArmed holds while the leader key waits for the key after it.
+	leaderArmed bool
 	// imeCursor is the cell the input method opens beside, owned here
 	// because the frame writer publishes into it.
 	imeCursor *uiframe.CursorAnchor

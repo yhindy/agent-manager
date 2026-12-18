@@ -2834,7 +2834,7 @@ func TestKeyPickerSetsTheTmuxPrefix(t *testing.T) {
 	}
 
 	m.pressInPicker(t, tea.KeyMsg{Type: tea.KeyEnter})
-	m.pressInPicker(t, tea.KeyMsg{Type: tea.KeyCtrlB})
+	m.pressInPicker(t, tea.KeyMsg{Type: tea.KeyCtrlT})
 	m.pressInPicker(t, runeKey("a"))
 	m.pressInPicker(t, tea.KeyMsg{Type: tea.KeyF12})
 	m.pressInPicker(t, runeKey("a"))
@@ -2842,7 +2842,7 @@ func TestKeyPickerSetsTheTmuxPrefix(t *testing.T) {
 	if !strings.Contains(m.errBar.text, "takes one key or two") {
 		t.Fatalf("err = %q, want the two-key rule", m.errBar.text)
 	}
-	if got := m.settingsCard().State().Tables[0].Binding(keybind.TmuxPrefix).Label(); got != "ctrl+b / f12" {
+	if got := m.settingsCard().State().Tables[0].Binding(keybind.TmuxPrefix).Label(); got != "ctrl+t / f12" {
 		t.Fatalf("tmux_prefix = %q, want both keys", got)
 	}
 
@@ -2862,10 +2862,10 @@ func TestKeyPickerSetsTheTmuxPrefix(t *testing.T) {
 	if m.errBar.text != "" {
 		t.Fatalf("saving reported %q", m.errBar.text)
 	}
-	if got := m.services.keys.Binding(keybind.TmuxPrefix).Label(); got != "ctrl+b / f12" {
+	if got := m.services.keys.Binding(keybind.TmuxPrefix).Label(); got != "ctrl+t / f12" {
 		t.Fatalf("model tmux_prefix = %q", got)
 	}
-	if got := storedSessionKeys(t, m).Binding(keybind.TmuxPrefix).Label(); got != "ctrl+b / f12" {
+	if got := storedSessionKeys(t, m).Binding(keybind.TmuxPrefix).Label(); got != "ctrl+t / f12" {
 		t.Fatalf("stored tmux_prefix = %q, want both keys", got)
 	}
 }
@@ -2873,9 +2873,9 @@ func TestKeyPickerSetsTheTmuxPrefix(t *testing.T) {
 // Reset puts tmux_prefix back to off, and the question says so in words.
 func TestKeyPickerResetNamesTheTmuxPrefixGoingOff(t *testing.T) {
 	m := keyPickerModel(t)
-	m.settingsCard().State().Tables[0] = m.settingsCard().State().Tables[0].With(keybind.TmuxPrefix, bindingOf(t, "ctrl+b"))
+	m.settingsCard().State().Tables[0] = m.settingsCard().State().Tables[0].With(keybind.TmuxPrefix, bindingOf(t, "ctrl+t"))
 	m.pressInPicker(t, runeKey("r"))
-	if ask := ansi.Strip(m.viewSettings()); !strings.Contains(ask, "tmux_prefix: ctrl+b back to off") {
+	if ask := ansi.Strip(m.viewSettings()); !strings.Contains(ask, "tmux_prefix: ctrl+t back to off") {
 		t.Fatalf("the question should name tmux_prefix going off:\n%s", ask)
 	}
 }

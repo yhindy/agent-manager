@@ -273,6 +273,7 @@ const (
 	Settings    = "settings"
 	Messages    = "messages"
 	Help        = "help"
+	Leader      = "leader"
 )
 
 const NewConnection = "new_connection"
@@ -289,6 +290,7 @@ var sessionActions = []Action{
 	{TmuxPrefix, "replaces your tmux prefix while attached", Binding{}},
 	{SavedPrompt, "open saved prompts", keys("f4")},
 	{Resize, "resize the split", keys("ctrl+]")},
+	{Leader, "then 1-9 opens that agent, w the next one waiting on you; twice sends the key itself", keys("ctrl+b")},
 }
 
 var listActions = []Action{

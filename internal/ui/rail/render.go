@@ -2,6 +2,7 @@ package rail
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/YoanWai/agent-manager/internal/keybind"
@@ -16,6 +17,7 @@ type renderer struct {
 	palette  palette
 	previous Frame
 	frame    Frame
+	slots    map[string]int
 }
 
 func (m Model) Render(ctx RenderContext, previous Frame) Frame {
@@ -23,6 +25,7 @@ func (m Model) Render(ctx RenderContext, previous Frame) Frame {
 		model:    m,
 		ctx:      ctx,
 		palette:  newPalette(ctx.Theme),
+		slots:    m.numberedSlots(ctx),
 		previous: previous,
 		frame: Frame{
 			Width:   ctx.Width,
@@ -447,6 +450,9 @@ func (r renderer) renderSession(row treeRow, selected bool, width int, pad, guid
 		nameStyle = lipgloss.NewStyle().Foreground(lipgloss.Color(r.ctx.Theme.Bright)).Bold(true)
 	}
 	lead := pad + guides + r.sessionGlyph(session) + " "
+	if slot, ok := r.slots[session.ID]; ok && row.host == "" {
+		lead += r.palette.subtle.Render(strconv.Itoa(slot)) + " "
+	}
 	handle := r.rowHandle(row, selected)
 	focus := ""
 	if selected && r.ctx.Focused {

@@ -174,6 +174,10 @@ func (h focusDetachHost) Review(sessionID string) tea.Cmd { return h.m.openRevie
 
 func (h focusDetachHost) Editor(sessionID string) tea.Cmd { return h.m.openEditorForReturn(sessionID) }
 
+func (h focusDetachHost) Jump(n int) tea.Cmd { return h.m.attachNumber(n) }
+
+func (h focusDetachHost) NextWaiting(sessionID string) tea.Cmd { return h.m.attachWaiting(sessionID) }
+
 // focusInputHost is the root as a finished write to a pane reaches it.
 type focusInputHost struct{ m *Model }
 

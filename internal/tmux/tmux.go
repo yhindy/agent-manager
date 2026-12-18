@@ -43,7 +43,14 @@ const promptHeadOption = "@am_prompt_head"
 const (
 	RequestReview = "review"
 	RequestEditor = "editor"
+	// RequestWaiting asks for the next agent waiting on the user.
+	RequestWaiting = "waiting"
+	// RequestJump, followed by a digit, asks for that agent of the list.
+	RequestJump = "jump"
 )
+
+// leaderTable is the key table the leader opens inside an attached session.
+const leaderTable = "am_leader"
 
 type Driver struct {
 	bin    string

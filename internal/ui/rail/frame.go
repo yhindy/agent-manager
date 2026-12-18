@@ -66,6 +66,9 @@ type RenderContext struct {
 	CursorMarker    string
 	Rename          Rename
 	Foot            []Line
+	// Numbered marks the agents the leader key reaches by number; off
+	// while the leader is unbound.
+	Numbered bool
 }
 
 // Frame is the immutable geometry and content prepared for one display.

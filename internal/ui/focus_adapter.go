@@ -116,6 +116,16 @@ func (m *Model) forwardExtendedKey(msg uifocus.ExtendedKeyMsg) tea.Cmd {
 	if _, focusOnTop := top.(*uifocus.Surface); !focusOnTop || m.effects.Quitting {
 		return nil
 	}
+	// A terminal that reports modified keys as CSI sequences sends the
+	// leader, and the key after it, this way.
+	if key, ok := uifocus.BindableKey(msg.Name); ok && (m.focus.leaderArmed || m.services.keys.Binding(keybind.Leader).Has(key.String())) {
+		if cmd, handled := m.leaderKey(key); handled {
+			return cmd
+		}
+	} else if m.focus.leaderArmed {
+		m.focus.leaderArmed = false
+		return nil
+	}
 	m.takeForeground()
 	return m.focus.pane.ExtendedKeyPress(focusHost{m}, msg)
 }

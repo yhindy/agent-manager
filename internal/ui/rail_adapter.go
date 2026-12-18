@@ -247,6 +247,7 @@ func (m *Model) prepareRailFrame(width, height int) {
 		CursorMarker:    uiframe.CursorMarker,
 		Rename:          rename,
 		Foot:            foot,
+		Numbered:        len(m.services.keys.Binding(keybind.Leader).Keys()) > 0,
 	}
 	m.layout.displayedRail = m.rail.Render(ctx, m.layout.displayedRail)
 }

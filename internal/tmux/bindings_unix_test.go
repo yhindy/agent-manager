@@ -153,3 +153,55 @@ func TestLeftAtThePromptHeadDetachesAnAttachedClient(t *testing.T) {
 		t.Fatalf("the footer names ← without the check: %q", footer(t, id))
 	}
 }
+
+// The leader in an attached session: ctrl+b then a digit or w detaches with
+// the request the manager carries out, and ctrl+b twice reaches the agent.
+// The tmux server must not hold ctrl+b as its prefix.
+func TestLeaderInAnAttachedSessionRequestsAJump(t *testing.T) {
+	driver := requireTmux(t)
+	// tmux's own prefix takes a key ahead of the root table, so a server
+	// still on the stock ctrl+b prefix would keep the leader; move it the
+	// way a tmux.conf does.
+	if out, err := tmuxCmd("set-option", "-g", "prefix", "C-a").CombinedOutput(); err != nil {
+		t.Fatalf("set prefix: %v: %s", err, out)
+	}
+	t.Cleanup(func() { tmuxCmd("set-option", "-gu", "prefix").Run() })
+	if err := driver.EnsureBindings(); err != nil {
+		t.Fatalf("EnsureBindings: %v", err)
+	}
+	id := "leader" + strings.ReplaceAll(time.Now().Format("150405.000000"), ".", "")
+	if err := driver.Create(id, paneDir(), "cat -v", nil, 100, 30); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	t.Cleanup(func() { driver.Kill(id); driver.ClearRequest(id) })
+
+	press, attached := attachedClient(t, driver, id)
+	press("C-b")
+	press("C-b")
+	waitFor(t, "ctrl+b twice to reach the agent", func() bool {
+		out, err := driver.capturePlainContext(context.Background(), PaneTarget(id))
+		if err != nil {
+			t.Fatalf("capture: %v", err)
+		}
+		return strings.Contains(out, "^B")
+	})
+	if !attached() {
+		t.Fatal("ctrl+b twice left the session")
+	}
+	press("C-b")
+	press("3")
+	waitFor(t, "ctrl+b 3 to detach", func() bool { return !attached() })
+	if got, err := driver.PendingRequest(id); err != nil || got != RequestJump+"3" {
+		t.Fatalf("request = %q, %v; want %q", got, err, RequestJump+"3")
+	}
+	driver.ClearRequest(id)
+
+	exec.Command(Binary, SocketArgs(testSocket+"outer", "kill-session", "-t", "term")...).Run()
+	press, attached = attachedClient(t, driver, id)
+	press("C-b")
+	press("w")
+	waitFor(t, "ctrl+b w to detach", func() bool { return !attached() })
+	if got, err := driver.PendingRequest(id); err != nil || got != RequestWaiting {
+		t.Fatalf("request = %q, %v; want %q", got, err, RequestWaiting)
+	}
+}

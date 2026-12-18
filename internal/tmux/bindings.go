@@ -198,6 +198,15 @@ func (d *Driver) ensureBindingsIn(id string) error {
 	bind(keys.Binding(keybind.Detach), []string{"detach-client"})
 	bind(keys.Binding(keybind.Review), d.requestAction(id, RequestReview))
 	bind(keys.Binding(keybind.Editor), d.requestAction(id, RequestEditor))
+	for _, key := range keys.Binding(keybind.Leader).Keys() {
+		leader := leaderBindings(key, d.requestAction)
+		if len(leader) == 0 {
+			continue
+		}
+		commands = append(commands, rootBinding(key, "switch-client", "-T", leaderTable))
+		bound = append(bound, key.Tmux())
+		commands = append(commands, leader...)
+	}
 	commands = append(commands, promptHeadBinding(d.promptHeadCheck())...)
 	commands = append(commands, recordRootBindings(bound)...)
 	// Restore the standard fallback when the prefix shadows a direct binding.
