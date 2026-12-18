@@ -9,7 +9,10 @@ import (
 type caretRecorder struct {
 	focused bool
 	blinks  int
+	gen     int
 }
+
+func (r *caretRecorder) CaretGen() int { return r.gen }
 
 func (r *caretRecorder) Focused() bool { return r.focused }
 
@@ -45,5 +48,18 @@ func TestRouteCaretIgnoresOtherMessages(t *testing.T) {
 	}
 	if _, ok := RouteCaret(root, tea.KeyMsg{Type: tea.KeyEnter}); ok {
 		t.Fatal("a key was claimed by the caret route")
+	}
+}
+
+// A timer an older focus started stops at its next blink: only the newest
+// generation toggles the caret.
+func TestRouteCaretDropsAnOlderTimer(t *testing.T) {
+	root := &caretRecorder{focused: true, gen: 2}
+	cmd, ok := RouteCaret(root, CaretMsg{Gen: 1})
+	if !ok || cmd != nil || root.blinks != 0 {
+		t.Fatalf("stale blink: handled=%v rearmed=%v blinks=%d", ok, cmd != nil, root.blinks)
+	}
+	if cmd, _ := RouteCaret(root, CaretMsg{Gen: 2}); cmd == nil || root.blinks != 1 {
+		t.Fatalf("current blink: rearmed=%v blinks=%d", cmd != nil, root.blinks)
 	}
 }

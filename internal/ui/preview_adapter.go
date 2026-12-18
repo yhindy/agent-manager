@@ -28,9 +28,14 @@ type caretRoot struct{ *Model }
 
 func (r caretRoot) Focused() bool { return r.focused() }
 func (r caretRoot) BlinkCaret()   { r.focus.pane.Blink() }
+func (r caretRoot) CaretGen() int { return r.focus.caretGen }
 
-// cursorBlink re-arms the caret timer.
-func (m *Model) cursorBlink() tea.Cmd { return uicapture.CaretTick() }
+// cursorBlink starts a new caret timer; the one already running stops at
+// its next blink.
+func (m *Model) cursorBlink() tea.Cmd {
+	m.focus.caretGen++
+	return uicapture.CaretTick(m.focus.caretGen)
+}
 
 // previewCaptures is the root as the preview's capture runtime reaches it.
 type previewCaptures struct{ *Model }

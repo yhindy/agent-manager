@@ -100,6 +100,8 @@ type focusState struct {
 	runtime focusruntime.State
 	// leaderArmed holds while the leader key waits for the key after it.
 	leaderArmed bool
+	// caretGen is the generation of the running caret blink timer.
+	caretGen int
 	// imeCursor is the cell the input method opens beside, owned here
 	// because the frame writer publishes into it.
 	imeCursor *uiframe.CursorAnchor

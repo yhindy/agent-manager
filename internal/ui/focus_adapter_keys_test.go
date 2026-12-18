@@ -140,7 +140,7 @@ func TestCursorBlinks(t *testing.T) {
 		t.Fatal("caret starts hidden")
 	}
 
-	updated, cmd := m.Update(uicapture.CaretMsg{})
+	updated, cmd := m.Update(uicapture.CaretMsg{Gen: m.focus.caretGen})
 	*m = *updated.(*Model)
 	if m.focus.pane.CursorOn() {
 		t.Fatal("caret did not blink off")
@@ -160,8 +160,48 @@ func TestCursorBlinks(t *testing.T) {
 	updated, _ = m.Update(tea.KeyMsg{Type: tea.KeyCtrlQ})
 	m.drainEffects(t)
 	*m = *updated.(*Model)
-	if _, cmd := m.Update(uicapture.CaretMsg{}); cmd != nil {
+	if _, cmd := m.Update(uicapture.CaretMsg{Gen: m.focus.caretGen}); cmd != nil {
 		t.Fatal("blink timer kept running after focus ended")
+	}
+}
+
+// Moving focus straight from one session to another, as the leader's jumps
+// do, leaves one blink timer: the first session's timer stops at its next
+// tick instead of toggling the caret alongside the new one.
+func TestFocusingAgainLeavesOneBlinkTimer(t *testing.T) {
+	t.Parallel()
+	m := buildModel(t)
+	createSession(t, m, "first", t.TempDir(), "")
+	createSession(t, m, "second", t.TempDir(), "")
+	m.selectSessionRow(t, "first")
+	updated, _ := m.handleKey(tea.KeyMsg{Type: tea.KeyEnter})
+	*m = *updated.(*Model)
+	m.drainEffects(t)
+	first := m.focus.caretGen
+
+	second := ""
+	for _, r := range railRows(m) {
+		if !r.isGroup && r.sess.Name == "second" {
+			second = r.sess.ID
+		}
+	}
+	m.jumpTo(second)
+	m.drainEffects(t)
+	if sess, _ := m.selected(); sess.Name != "second" {
+		t.Fatalf("jumped to %q, want second", sess.Name)
+	}
+	if !m.focused() || m.focus.caretGen == first {
+		t.Fatalf("focused=%v gen=%d, want a new timer on the second session", m.focused(), m.focus.caretGen)
+	}
+	on := m.focus.pane.CursorOn()
+	if _, cmd := m.Update(uicapture.CaretMsg{Gen: first}); cmd != nil {
+		t.Fatal("the first session's timer kept running")
+	}
+	if m.focus.pane.CursorOn() != on {
+		t.Fatal("the first session's timer still toggled the caret")
+	}
+	if _, cmd := m.Update(uicapture.CaretMsg{Gen: m.focus.caretGen}); cmd == nil {
+		t.Fatal("the current timer stopped")
 	}
 }
 
