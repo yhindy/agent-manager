@@ -178,6 +178,10 @@ func (h focusDetachHost) Jump(n int) tea.Cmd { return h.m.attachNumber(n) }
 
 func (h focusDetachHost) NextWaiting(sessionID string) tea.Cmd { return h.m.attachWaiting(sessionID) }
 
+func (h focusDetachHost) Step(sessionID string, delta int) tea.Cmd {
+	return h.m.attachStep(sessionID, delta)
+}
+
 // focusInputHost is the root as a finished write to a pane reaches it.
 type focusInputHost struct{ m *Model }
 

@@ -413,7 +413,7 @@ func processParents() (map[int]int, error) {
 }
 
 // leaderBindings fills the table the leader opens in an attached session:
-// 1-9 and w detach with the request the manager carries out, and the
+// 1-9, w, n and p detach with the request the manager carries out, and the
 // leader again reaches the agent as itself. Any other key leaves the table
 // unanswered, as tmux's own prefix does.
 func leaderBindings(key keybind.Key, request func(id, name string) []string) [][]string {
@@ -425,6 +425,8 @@ func leaderBindings(key keybind.Key, request func(id, name string) []string) [][
 	commands = append(commands,
 		[]string{"bind-key", "-T", leaderTable, "w", waiting},
 		[]string{"bind-key", "-T", leaderTable, "Tab", waiting},
+		[]string{"bind-key", "-T", leaderTable, "n", strings.Join(request("", RequestNext), " ")},
+		[]string{"bind-key", "-T", leaderTable, "p", strings.Join(request("", RequestPrev), " ")},
 		[]string{"bind-key", "-T", leaderTable, key.Tmux(), "send-keys " + strings.ReplaceAll(key.Tmux(), `\`, `\\`)},
 	)
 	return commands
@@ -445,6 +447,8 @@ func prefixLeaderBindings(key keybind.Key, request func(id, name string) []strin
 	return append(commands,
 		owned("w", RequestWaiting, "choose-tree -Zw"),
 		owned("Tab", RequestWaiting),
+		owned("n", RequestNext, "next-window"),
+		owned("p", RequestPrev, "previous-window"),
 		[]string{"bind-key", "-T", "prefix", key.Tmux(), "send-prefix"},
 	)
 }
@@ -457,6 +461,8 @@ func prefixDefaults(leader string) [][]string {
 	}
 	return append(commands,
 		[]string{"bind-key", "-T", "prefix", "w", "choose-tree -Zw"},
+		[]string{"bind-key", "-T", "prefix", "n", "next-window"},
+		[]string{"bind-key", "-T", "prefix", "p", "previous-window"},
 		[]string{"unbind-key", "-T", "prefix", "Tab"},
 		[]string{"unbind-key", "-T", "prefix", leader},
 	)

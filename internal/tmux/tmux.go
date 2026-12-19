@@ -47,6 +47,10 @@ const (
 	RequestWaiting = "waiting"
 	// RequestJump, followed by a digit, asks for that agent of the list.
 	RequestJump = "jump"
+	// RequestNext and RequestPrev ask for the agent after or before this
+	// one in the list, as tmux's n and p step through windows.
+	RequestNext = "next"
+	RequestPrev = "prev"
 )
 
 // leaderTable is the key table the leader opens inside an attached session.

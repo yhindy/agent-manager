@@ -66,3 +66,43 @@ func TestLeaderLeavesOtherKeysAndIsOffWhenUnbound(t *testing.T) {
 		t.Fatal("ctrl+b was taken with the leader unbound")
 	}
 }
+
+func TestLeaderNAndPStepThroughAgentsLikeTmuxWindows(t *testing.T) {
+	m := shotModel()
+	agents := m.rail.JumpAgents()
+	pressLeader(t, m, digit('1'))
+	var visited, want []string
+	for i, k := range "nnpppp" {
+		pressLeader(t, m, digit(k))
+		sess, _ := m.selected()
+		visited = append(visited, sess.ID)
+		at := []int{1, 2, 1, 0, -1, -2}[i]
+		want = append(want, agents[(at+len(agents))%len(agents)].ID)
+	}
+	if strings.Join(visited, " ") != strings.Join(want, " ") {
+		t.Fatalf("n n p p p p from agent 1 visited %v, want %v (wrapping past the first)", visited, want)
+	}
+}
+
+// The leader's keys only select: from a focused agent they leave it for
+// the list, and the open key goes in when the user wants it.
+func TestLeaderKeysSelectWithoutOpening(t *testing.T) {
+	m := buildModel(t)
+	createSession(t, m, "alpha", t.TempDir(), "")
+	createSession(t, m, "beta", t.TempDir(), "")
+	for _, k := range "2np" {
+		m.selectSessionRow(t, "alpha")
+		updated, _ := m.focusSelected()
+		m = updated.(*Model)
+		m.drainEffects(t)
+		if !m.focused() {
+			t.Fatal("test setup: alpha is not focused")
+		}
+		m.leaderKey(tea.KeyMsg{Type: tea.KeyCtrlB})
+		m.leaderKey(digit(k))
+		m.drainEffects(t)
+		if m.focused() {
+			t.Fatalf("leader %c focused an agent; it should only select", k)
+		}
+	}
+}

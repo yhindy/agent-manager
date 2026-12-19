@@ -37,6 +37,30 @@ func (m Model) NthAgent(n int) (string, bool) {
 	return agents[n-1].ID, true
 }
 
+// StepAgent is the agent delta places from the one named in list order,
+// wrapping; from the first or last when the one named is not an agent.
+func (m Model) StepAgent(from string, delta int) (string, bool) {
+	agents := m.JumpAgents()
+	if len(agents) == 0 {
+		return "", false
+	}
+	at := -1
+	for i, session := range agents {
+		if session.ID == from {
+			at = i
+			break
+		}
+	}
+	if at < 0 {
+		if delta > 0 {
+			return agents[0].ID, true
+		}
+		return agents[len(agents)-1].ID, true
+	}
+	n := len(agents)
+	return agents[((at+delta)%n+n)%n].ID, true
+}
+
 // NextAttention is the first agent after the one named that waits on the
 // user (waiting, finished or errored), in list order and wrapping around.
 // The agent named is only chosen when it is the one left.

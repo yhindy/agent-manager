@@ -10,7 +10,7 @@ import (
 )
 
 // leaderHint is the status bar while the leader waits for its second key.
-const leaderHint = "leader: 1-9 opens that agent · w the next one waiting on you · k the command palette · again sends the key"
+const leaderHint = "leader: 1-9 selects that agent · w the next one waiting on you · n/p next/previous · k the command palette · again sends the key"
 
 // leaderKey runs the leader and the key after it, on the list and in a
 // focused session alike: 1-9 opens that agent, w the next agent waiting on
@@ -47,6 +47,10 @@ func (m *Model) leaderKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 		return m.jumpToNumber(int(msg.Runes[0] - '0')), true
 	case name == "w" || name == "tab":
 		return m.jumpToWaiting(), true
+	case name == "n":
+		return m.stepAgent(1), true
+	case name == "p":
+		return m.stepAgent(-1), true
 	case name == "k":
 		return m.openPalette(), true
 	}
@@ -74,11 +78,11 @@ func (m *Model) jumpToNumber(n int) tea.Cmd {
 		m.reportWarn(fmt.Sprintf("no agent %d in the list", n))
 		return nil
 	}
-	return m.jumpTo(id)
+	return m.selectAgent(id)
 }
 
-// jumpToWaiting opens the next agent after the selected one that waits on
-// the user, wrapping, the way 1-9 open theirs, so pressing it again walks
+// jumpToWaiting selects the next agent after the selected one that waits on
+// the user, wrapping, the way 1-9 select theirs, so pressing it again walks
 // every such agent in turn.
 func (m *Model) jumpToWaiting() tea.Cmd {
 	from := ""
@@ -90,7 +94,40 @@ func (m *Model) jumpToWaiting() tea.Cmd {
 		m.reportDone("no other agent is waiting on you")
 		return nil
 	}
-	return m.jumpTo(id)
+	return m.selectAgent(id)
+}
+
+// stepAgent selects the agent delta places from the selected one, wrapping,
+// as tmux's prefix n and p step through windows.
+func (m *Model) stepAgent(delta int) tea.Cmd {
+	from := ""
+	if sess, ok := m.selected(); ok {
+		from = sess.ID
+	}
+	id, ok := m.rail.StepAgent(from, delta)
+	if !ok {
+		m.reportWarn("no agents in the list")
+		return nil
+	}
+	return m.selectAgent(id)
+}
+
+// selectAgent puts the list's cursor on the agent without opening it: a
+// focused session is left for the list, the preview shows the agent, and
+// the open key goes in when the user wants it.
+func (m *Model) selectAgent(id string) tea.Cmd {
+	var leave tea.Cmd
+	if m.focused() {
+		leave = m.leaveFocus()
+	}
+	decision, ok := m.rail.Reveal(id)
+	if !ok {
+		m.reportErr("that agent is not in the list")
+		return leave
+	}
+	m.gens.foreground++
+	_, cmd := m.applyRailDecision(decision)
+	return tea.Batch(leave, cmd)
 }
 
 func attentionStatus(state string) bool {
@@ -122,8 +159,8 @@ func (m *Model) jumpTo(id string) tea.Cmd {
 	return tea.Batch(leave, cmd)
 }
 
-// attachNumber is the leader's 1-9 from an attached session: the agent it
-// names is attached in turn, so the keys work the same from inside it.
+// attachNumber is the leader's 1-9 from an attached session: the session
+// is left and the list selects the agent it names, as on the list.
 func (m *Model) attachNumber(n int) tea.Cmd {
 	id, ok := m.rail.NthAgent(n)
 	if !ok {
@@ -134,8 +171,8 @@ func (m *Model) attachNumber(n int) tea.Cmd {
 	return m.attachRevealed(id)
 }
 
-// attachWaiting is the leader's w from an attached session: the next
-// agent waiting on the user is attached in turn, as 1-9 attach theirs.
+// attachWaiting is the leader's w from an attached session: the session is
+// left and the list selects the next agent waiting on the user.
 func (m *Model) attachWaiting(from string) tea.Cmd {
 	id, ok := m.rail.NextAttention(from)
 	if !ok {
@@ -147,6 +184,19 @@ func (m *Model) attachWaiting(from string) tea.Cmd {
 	return m.attachRevealed(id)
 }
 
+// attachStep is the leader's n and p from an attached session.
+func (m *Model) attachStep(from string, delta int) tea.Cmd {
+	id, ok := m.rail.StepAgent(from, delta)
+	if !ok {
+		m.reportWarn("no agents in the list")
+		m.requestRefresh()
+		return nil
+	}
+	return m.attachRevealed(id)
+}
+
+// attachRevealed selects the agent on the list a leader key from an
+// attached session asked for; the session it came from is already left.
 func (m *Model) attachRevealed(id string) tea.Cmd {
 	decision, ok := m.rail.Reveal(id)
 	if !ok {
@@ -155,6 +205,7 @@ func (m *Model) attachRevealed(id string) tea.Cmd {
 		return nil
 	}
 	m.gens.foreground++
-	_, cmd := m.applyRailDecision(decision.WithIntent(uirail.Attach))
+	_, cmd := m.applyRailDecision(decision)
+	m.requestRefresh()
 	return cmd
 }

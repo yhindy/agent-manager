@@ -41,10 +41,12 @@ type DetachHost interface {
 	Focused(sessionID string) bool
 	Review(sessionID string) tea.Cmd
 	Editor(sessionID string) tea.Cmd
-	// Jump attaches the nth agent of the list, from 1.
+	// Jump selects the nth agent of the list, from 1.
 	Jump(n int) tea.Cmd
-	// NextWaiting attaches the next agent after this one that waits on the user.
+	// NextWaiting selects the next agent after this one that waits on the user.
 	NextWaiting(sessionID string) tea.Cmd
+	// Step selects the agent delta places from this one in the list.
+	Step(sessionID string, delta int) tea.Cmd
 }
 
 // ApplyDetach opens the view a session asked for before it detached. The
@@ -79,8 +81,13 @@ func ApplyDetach(h DetachHost, request DetachRequest, result Detach, err error) 
 			return h.Jump(n)
 		}
 	}
-	if result.Request == tmux.RequestWaiting {
+	switch result.Request {
+	case tmux.RequestWaiting:
 		return h.NextWaiting(request.SessionID)
+	case tmux.RequestNext:
+		return h.Step(request.SessionID, 1)
+	case tmux.RequestPrev:
+		return h.Step(request.SessionID, -1)
 	}
 	if !h.Focused(request.SessionID) {
 		h.ReportErr("the session that asked for it has left the list")

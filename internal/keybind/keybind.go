@@ -296,7 +296,7 @@ var sessionActions = []Action{
 	{TmuxPrefix, "replaces your tmux prefix while attached", Binding{}},
 	{SavedPrompt, "open saved prompts", keys("f4")},
 	{Resize, "resize the split", keys("ctrl+]")},
-	{Leader, "then 1-9 opens that agent, w the next one waiting on you; twice sends the key itself", keys("ctrl+b")},
+	{Leader, "then 1-9 selects that agent, w the next one waiting, n/p next/previous; twice sends the key", keys("ctrl+b")},
 }
 
 var listActions = []Action{
