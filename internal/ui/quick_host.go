@@ -92,7 +92,13 @@ func (h quickBarHost) LoadSaved() tea.Cmd {
 	return uipersist.SavedCmd(h.m.services.store, uipersist.SavedForQuick, uint64(h.m.quick().Gen), 0)
 }
 
-func (h quickBarHost) Send(text string) tea.Cmd {
+func (h quickBarHost) Send(text, key string) tea.Cmd {
+	if key != "" {
+		if _, remote := h.m.remoteTarget(); remote {
+			h.m.reportErr("ctrl+t passes through to agents on this machine only: focus the session to press it there")
+			return nil
+		}
+	}
 	if cmd, taken := h.m.remoteQuickSend(text); taken {
 		return cmd
 	}
@@ -103,6 +109,7 @@ func (h quickBarHost) Send(text string) tea.Cmd {
 		ComposerGen:    q.Gen,
 		Draft:          q.Input.Value(),
 		Text:           text,
+		Key:            key,
 		CloseAfterSend: q.CloseAfterSend,
 		Images:         q.Attachments,
 	}) {

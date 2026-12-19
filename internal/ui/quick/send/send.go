@@ -28,10 +28,13 @@ const (
 // SendRequest freezes the selected pane and the prompt that Enter accepted.
 // The worker may finish after the cursor or composer has moved.
 type SendRequest struct {
-	Session        store.Session
-	ComposerGen    int
-	Draft          string
-	Text           string
+	Session     store.Session
+	ComposerGen int
+	Draft       string
+	Text        string
+	// Key is a tmux key name pressed in the pane once Text is in, or alone
+	// when Text is empty.
+	Key            string
 	CloseAfterSend bool
 	Images         []composer.Attachment
 }
@@ -53,6 +56,8 @@ type SendResult struct {
 	Outcome     SendOutcome
 	SendErr     error
 	MetadataErr error
+	// KeyErr is a key press that failed after the prompt went in.
+	KeyErr error
 }
 
 // Services is the work a send needs done off the update path.
@@ -62,6 +67,7 @@ type Services struct {
 	Driver        *tmux.Driver
 	SessionExists func(*tmux.Driver, string) (bool, error)
 	SendText      func(*tmux.Driver, string, string) (tmux.SendResult, error)
+	SendKeys      func(*tmux.Driver, string, ...string) error
 }
 
 // RunSend checks the pane is still the one Enter accepted, then types the
@@ -85,16 +91,32 @@ func RunSend(services Services, request SendRequest) (SendResult, error) {
 	if !exists {
 		return result, deadSessionError(services.Store, current)
 	}
-	sent, sendErr := services.SendText(services.Driver, current.ID, request.Text)
-	if sendErr != nil {
-		result.SendErr = sendErr
-		if sent.PasteMayHaveStarted() {
-			result.Outcome = SendUncertain
+	if request.Text != "" {
+		sent, sendErr := services.SendText(services.Driver, current.ID, request.Text)
+		if sendErr != nil {
+			result.SendErr = sendErr
+			if sent.PasteMayHaveStarted() {
+				result.Outcome = SendUncertain
+			}
+			return result, nil
 		}
-		return result, nil
+		result.Outcome = SendConfirmed
+		result.MetadataErr = services.Store.RecordQuickSendForLaunch(request.Session, request.Text)
 	}
-	result.Outcome = SendConfirmed
-	result.MetadataErr = services.Store.RecordQuickSendForLaunch(request.Session, request.Text)
+	if request.Key != "" {
+		// The pane reads its input in order, so the key lands after the
+		// submitted prompt: ctrl+t sends what Antigravity just queued.
+		if err := services.SendKeys(services.Driver, current.ID, request.Key); err != nil {
+			result.KeyErr = err
+			if result.Outcome != SendConfirmed {
+				result.SendErr = err
+			}
+			return result, nil
+		}
+		if result.Outcome == SendRefused {
+			result.Outcome = SendConfirmed
+		}
+	}
 	return result, nil
 }
 
@@ -123,17 +145,28 @@ func Apply(root Root, request SendRequest, result SendResult, err error) tea.Cmd
 		cleanup := root.RestoreImages(request)
 		if err != nil {
 			root.ReportErr(err.Error())
+		} else if request.Text == "" {
+			root.ReportErr(fmt.Sprintf("%s did not reach %s: %v", request.Key, request.Session.Name, result.SendErr))
 		} else {
 			root.ReportErr(fmt.Sprintf("prompt was not sent to %s: %v", request.Session.Name, result.SendErr))
 		}
 		return cleanup
 	}
 
+	if request.Text == "" {
+		// A key alone leaves the bar as it was.
+		root.ClearErr()
+		return nil
+	}
 	root.ClearAccepted(request.ComposerGen, request.Draft, request.CloseAfterSend)
 	// Once paste may have started, the pane may still need image paths from
 	// the accepted text. They remain owned by that delivery, never by a retry.
 	if result.Outcome == SendUncertain {
 		root.ReportErr(fmt.Sprintf("prompt may have reached %s and was not sent again: %v", request.Session.Name, result.SendErr))
+		return nil
+	}
+	if result.KeyErr != nil {
+		root.ReportErr(fmt.Sprintf("prompt sent to %s, but pressing %s failed: %v", request.Session.Name, request.Key, result.KeyErr))
 		return nil
 	}
 	if result.MetadataErr != nil {

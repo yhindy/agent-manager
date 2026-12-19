@@ -36,4 +36,5 @@ type services struct {
 	// to hold transport without blocking Bubble Tea's Update loop.
 	quickSessionExists func(*tmux.Driver, string) (bool, error)
 	quickSendText      func(*tmux.Driver, string, string) (tmux.SendResult, error)
+	quickSendKeys      func(*tmux.Driver, string, ...string) error
 }

@@ -5,13 +5,16 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 	"unicode/utf8"
 
+	"github.com/YoanWai/agent-manager/internal/config"
 	"github.com/YoanWai/agent-manager/internal/keybind"
+	"github.com/YoanWai/agent-manager/internal/status"
 	"github.com/YoanWai/agent-manager/internal/tmux"
 	"github.com/YoanWai/agent-manager/internal/ui/composer"
 	"github.com/YoanWai/agent-manager/internal/ui/presentation"
@@ -1805,5 +1808,42 @@ func TestClearingQuickPromptDebouncesEmptyEnter(t *testing.T) {
 	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
 	if q, ok := surfaceOf[*uiquick.Surface](m); !ok || q.Input.Value() != "" {
 		t.Fatal("Enter just after clearing should leave the empty prompt open")
+	}
+}
+
+// ctrl+t in the bar with a session selected sends the prompt, then the
+// agent gets ctrl+t after it, through a real pane: Antigravity reads it as
+// send now for the message it just queued.
+func TestQuickCtrlTSendsThePromptThenCtrlT(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("cat -v reads keys on unix")
+	}
+	m := buildModel(t)
+	m.services.cfg.Tools["key-echo"] = config.Tool{Command: "sh -c 'stty -ixon -iexten -icanon -echo; exec cat -v'", DefaultStatus: status.Idle}
+	createSessionOn(t, m, "ctrl-t-quick", "key-echo", t.TempDir())
+	m.selectSessionRow(t, "ctrl-t-quick")
+	sess := railSelectedSession(m)
+	waitForPaneChild(t, m, sess.ID, "cat")
+	m.openQuickMode()
+	m.quick().Input.SetValue("queued-prompt")
+	applyQuickKeyCmd(t, m, tea.KeyMsg{Type: tea.KeyCtrlT})
+	m.drainEffects(t)
+	if m.quickWorktreeOn() {
+		t.Fatal("ctrl+t on a session toggled a worktree")
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		pane, err := m.services.tmux.CapturePane(sess.ID)
+		if err != nil {
+			t.Fatalf("capture: %v", err)
+		}
+		text, key := strings.Index(pane, "queued-prompt"), strings.Index(pane, "^T")
+		if text >= 0 && key > text {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("prompt then ctrl+t never reached the agent: %q", pane)
+		}
+		time.Sleep(30 * time.Millisecond)
 	}
 }

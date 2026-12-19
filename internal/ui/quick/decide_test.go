@@ -15,6 +15,7 @@ type effectsHost struct {
 	toggled int
 	closed  int
 	sent    []string
+	keys    []string
 	spawned []spawn.Request
 	loaded  int
 	catalog []string
@@ -24,7 +25,11 @@ func (h *effectsHost) MoveCursor(delta int) tea.Cmd { h.moved += delta; return n
 func (h *effectsHost) ToggleWorktree() tea.Cmd      { h.toggled++; return nil }
 func (h *effectsHost) Close()                       { h.closed++ }
 func (h *effectsHost) LoadSaved() tea.Cmd           { h.loaded++; return nil }
-func (h *effectsHost) Send(text string) tea.Cmd     { h.sent = append(h.sent, text); return nil }
+func (h *effectsHost) Send(text, key string) tea.Cmd {
+	h.sent = append(h.sent, text)
+	h.keys = append(h.keys, key)
+	return nil
+}
 func (h *effectsHost) Spawn(request spawn.Request) tea.Cmd {
 	h.spawned = append(h.spawned, request)
 	return nil

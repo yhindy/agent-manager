@@ -208,3 +208,26 @@ func TestQuickBarOffersNoEnvironmentOnAConnection(t *testing.T) {
 		t.Fatal("a connection's bar stepped or offered the environment")
 	}
 }
+
+// With a session selected, ctrl+t is the agent's key: the bar sends its
+// prompt, then hands the agent ctrl+t, which Antigravity reads as send now.
+// With a group selected it stays the spawn's worktree toggle.
+func TestCtrlTPassesThroughToASelectedSession(t *testing.T) {
+	h := &fakeHost{prompt: &fakePrompt{text: "and also this"}, settings: map[string]string{}, selected: true}
+	q := NewBar(h, []string{"antigravity"}, 0, false)
+	_, request := q.HandleKey(h, tea.KeyMsg{Type: tea.KeyCtrlT})
+	if !request.Send || request.Text != "and also this" || request.Key != PassKey || request.Toggle {
+		t.Fatalf("ctrl+t on a session asked for %+v", request)
+	}
+	h.prompt.text = ""
+	if _, request := q.HandleKey(h, tea.KeyMsg{Type: tea.KeyCtrlT}); !request.Send || request.Text != "" || request.Key != PassKey {
+		t.Fatalf("ctrl+t on an empty prompt asked for %+v", request)
+	}
+	h.target = Target{Group: "work", IsGroup: true}
+	if _, request := q.HandleKey(h, tea.KeyMsg{Type: tea.KeyCtrlT}); !request.Toggle || request.Send {
+		t.Fatalf("ctrl+t on a group asked for %+v", request)
+	}
+	if _, request := q.HandleKey(h, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("w"), Alt: true}); !request.Toggle {
+		t.Fatalf("alt+w asked for %+v", request)
+	}
+}

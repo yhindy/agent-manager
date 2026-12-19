@@ -308,7 +308,7 @@ func (m *Model) returnQuickSendImages(request uiquicksend.SendRequest) tea.Cmd {
 
 // quickServices is the effect services as a quick send reaches them.
 func (s effectServices) quickServices() uiquicksend.Services {
-	exists, sendText := s.quickSessionExists, s.quickSendText
+	exists, sendText, sendKeys := s.quickSessionExists, s.quickSendText, s.quickSendKeys
 	if exists == nil {
 		exists = func(driver *tmux.Driver, id string) (bool, error) { return driver.SessionExists(id) }
 	}
@@ -317,7 +317,10 @@ func (s effectServices) quickServices() uiquicksend.Services {
 			return driver.SendTextResult(id, text)
 		}
 	}
-	return uiquicksend.Services{Store: s.store, Config: s.cfg, Driver: s.driver, SessionExists: exists, SendText: sendText}
+	if sendKeys == nil {
+		sendKeys = func(driver *tmux.Driver, id string, keys ...string) error { return driver.SendKeys(id, keys...) }
+	}
+	return uiquicksend.Services{Store: s.store, Config: s.cfg, Driver: s.driver, SessionExists: exists, SendText: sendText, SendKeys: sendKeys}
 }
 
 // quickRoot is the root as the bar's surface reaches it: the key the bar

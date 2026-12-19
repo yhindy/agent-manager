@@ -910,8 +910,9 @@ func TestQuickPromptFooterKeys(t *testing.T) {
 	if !strings.Contains(footerTwo, "tab tool") {
 		t.Errorf("two tools enabled, missing tab pair: %q", footerTwo)
 	}
-	if !strings.Contains(footerTwo, "ctrl+t worktree") {
-		t.Errorf("missing ctrl+t worktree pair: %q", footerTwo)
+	// A session is selected: ctrl+t goes to the agent, not to a worktree.
+	if !strings.Contains(footerTwo, "ctrl+t send, then ctrl+t to the agent") || strings.Contains(footerTwo, "ctrl+t worktree") {
+		t.Errorf("missing ctrl+t pass-through pair: %q", footerTwo)
 	}
 }
 

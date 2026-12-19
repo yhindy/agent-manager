@@ -46,6 +46,7 @@ type effectServices struct {
 	gitDrv             *git.Driver
 	quickSessionExists func(*tmux.Driver, string) (bool, error)
 	quickSendText      func(*tmux.Driver, string, string) (tmux.SendResult, error)
+	quickSendKeys      func(*tmux.Driver, string, ...string) error
 	remote             *remote.Client
 }
 
@@ -197,6 +198,10 @@ func (m *Model) captureServices() effectServices {
 		services.quickSendText = func(driver *tmux.Driver, id, text string) (tmux.SendResult, error) {
 			return driver.SendTextResult(id, text)
 		}
+	}
+	services.quickSendKeys = m.services.quickSendKeys
+	if services.quickSendKeys == nil {
+		services.quickSendKeys = func(driver *tmux.Driver, id string, keys ...string) error { return driver.SendKeys(id, keys...) }
 	}
 	services.saveKeys = m.services.saveKeys
 	if services.saveKeys == nil {

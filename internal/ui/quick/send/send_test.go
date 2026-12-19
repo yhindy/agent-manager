@@ -3,6 +3,7 @@ package send
 import (
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -133,5 +134,46 @@ func TestSendRefusesAShellTarget(t *testing.T) {
 	services.Config = config.Config{Tools: map[string]config.Tool{"claude": {Command: "sh", Shell: true}}}
 	if _, err := RunSend(services, SendRequest{Session: captured, Text: "hello"}); err == nil {
 		t.Fatal("a shell target accepted an agent prompt")
+	}
+}
+
+// A key rides after the prompt: pressed once the text is submitted, never
+// when the prompt failed, and alone when there is no text.
+func TestSendPressesTheKeyAfterThePrompt(t *testing.T) {
+	st, captured := sendStore(t)
+	var order []string
+	services := sendServices(t, st)
+	services.SendText = func(_ *tmux.Driver, _ string, text string) (tmux.SendResult, error) {
+		order = append(order, "text:"+text)
+		return tmux.SendResult{Phase: tmux.SendPhaseSubmitted}, nil
+	}
+	services.SendKeys = func(_ *tmux.Driver, _ string, keys ...string) error {
+		order = append(order, "keys:"+strings.Join(keys, " "))
+		return nil
+	}
+	value, err := RunSend(services, SendRequest{Session: captured, Text: "queued", Key: "C-t"})
+	if err != nil || value.Outcome != SendConfirmed || strings.Join(order, ",") != "text:queued,keys:C-t" {
+		t.Fatalf("send with key: outcome %v err %v order %v", value.Outcome, err, order)
+	}
+
+	order = nil
+	value, err = RunSend(services, SendRequest{Session: captured, Key: "C-t"})
+	if err != nil || value.Outcome != SendConfirmed || strings.Join(order, ",") != "keys:C-t" {
+		t.Fatalf("key alone: outcome %v err %v order %v", value.Outcome, err, order)
+	}
+
+	order = nil
+	services.SendText = func(*tmux.Driver, string, string) (tmux.SendResult, error) {
+		return tmux.SendResult{Phase: tmux.SendPhaseLoaded}, errors.New("submit refused")
+	}
+	value, err = RunSend(services, SendRequest{Session: captured, Text: "lost", Key: "C-t"})
+	if err != nil || value.Outcome != SendRefused || len(order) != 0 {
+		t.Fatalf("refused text still pressed the key: outcome %v err %v order %v", value.Outcome, err, order)
+	}
+
+	services.SendKeys = func(*tmux.Driver, string, ...string) error { return errors.New("pane gone") }
+	value, err = RunSend(services, SendRequest{Session: captured, Key: "C-t"})
+	if err != nil || value.Outcome != SendRefused || value.SendErr == nil {
+		t.Fatalf("failed key alone: outcome %v err %v sendErr %v", value.Outcome, err, value.SendErr)
 	}
 }

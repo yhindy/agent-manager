@@ -48,6 +48,10 @@ type Request struct {
 	Close bool
 	Send  bool
 	Text  string
+	// Key is a tmux key name pressed in the target session after Text, or
+	// alone when Text is empty: ctrl+t passes through as C-t, Antigravity's
+	// send-now key.
+	Key   string
 	Spawn *spawn.Request
 	// LoadSaved asks for the catalog the saved prompts list opened on;
 	// InsertSaved puts the picked one at the caret as a chip.
@@ -199,7 +203,14 @@ func (q *Bar) HandleKey(h Host, msg tea.KeyMsg) (tea.Cmd, Request) {
 	case EnvKey:
 		q.stepEnv(h)
 		return nil, Request{}
-	case "ctrl+t", "alt+w":
+	case "ctrl+t":
+		// A worktree is a spawn choice. With a session selected, ctrl+t is
+		// the agent's key: the prompt goes in, then ctrl+t follows it.
+		if q.answering(h) {
+			return nil, q.passKey(h, PassKey)
+		}
+		return nil, Request{Toggle: true}
+	case "alt+w":
 		return nil, Request{Toggle: true}
 	case "ctrl+o":
 		q.savedList = spawn.OpenSavedList(nil, true, false)
@@ -267,6 +278,27 @@ func (q *Bar) Submit(h Host) Request {
 		return Request{Spawn: &spawn}
 	}
 	return Request{Send: true, Text: text}
+}
+
+// PassKey is the tmux key name ctrl+t hands a selected session.
+const PassKey = "C-t"
+
+// answering says a session is the target: enter answers it rather than
+// spawning into a group.
+func (q *Bar) answering(h Host) bool {
+	target, ok := h.Target()
+	return ok && !target.IsGroup
+}
+
+// passKey sends the prompt, if any, to the selected session and presses
+// key there after it.
+func (q *Bar) passKey(h Host, key string) Request {
+	prompt := h.Prompt()
+	if prompt.Pasting() {
+		h.ReportErr("still reading the pasted image - try again in a moment")
+		return Request{}
+	}
+	return Request{Send: true, Text: prompt.Message(), Key: key}
 }
 
 // SpawnRequest validates a spawn of prompt into group and builds it; the
@@ -544,6 +576,9 @@ func (q *Bar) Legend(h Host, mode presentation.GlyphMode) [][2]string {
 		if envShown {
 			pairs = append(pairs, [2]string{EnvKey, "env"})
 		}
+	}
+	if q.answering(h) {
+		return append(pairs, [2]string{"ctrl+t", "send, then ctrl+t to the agent"}, [2]string{"esc", "close"})
 	}
 	return append(pairs, [2]string{"ctrl+t", "worktree"}, [2]string{"esc", "close"})
 }
