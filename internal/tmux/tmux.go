@@ -3,6 +3,7 @@ package tmux
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -69,6 +70,9 @@ type Driver struct {
 	socketPath        atomic.Pointer[string]
 	sessionKeys       atomic.Pointer[keybind.Table]
 	promptHead        atomic.Pointer[string]
+	// printedCapture is what this server does with a capture a control
+	// client asks for, once one of its control clients has found out.
+	printedCapture atomic.Int32
 }
 
 func (d *Driver) SetSessionKeys(keys keybind.Table) {
@@ -213,29 +217,45 @@ func (d *Driver) runContextStarted(ctx context.Context, started func(), args ...
 		return "", err
 	}
 	defer release()
-	// tmux takes a command list in one invocation; psmux's command line
-	// reads only one command, so there each runs on its own, stopping at the
-	// first that fails the way tmux does.
 	var out bytes.Buffer
-	for i, command := range splitCommandList(args) {
-		cmd := d.commandContext(ctx, command...)
-		configureBoundedCommand(cmd)
-		cmd.Stdout = &out
-		cmd.Stderr = &out
-		if err := cmd.Start(); err != nil {
-			return "", fmt.Errorf("tmux %s: %w", strings.Join(args, " "), err)
+	cmd := d.commandContext(ctx, listArgs(args)...)
+	configureBoundedCommand(cmd)
+	cmd.Stdout = &out
+	cmd.Stderr = &out
+	if err := cmd.Start(); err != nil {
+		return "", fmt.Errorf("tmux %s: %w", strings.Join(args, " "), err)
+	}
+	if started != nil {
+		started()
+	}
+	if err := cmd.Wait(); err != nil {
+		if contextErr := ctx.Err(); contextErr != nil {
+			err = contextErr
 		}
-		if started != nil && i == 0 {
-			started()
-		}
-		if err := cmd.Wait(); err != nil {
-			if contextErr := ctx.Err(); contextErr != nil {
-				err = contextErr
-			}
-			return "", fmt.Errorf("tmux %s: %w: %s", strings.Join(args, " "), err, strings.TrimSpace(out.String()))
+		return "", &commandError{
+			err:    fmt.Errorf("tmux %s: %w", strings.Join(args, " "), err),
+			output: strings.TrimSpace(out.String()),
 		}
 	}
 	return out.String(), nil
+}
+
+// Keep tmux's diagnostic apart from the command line. An argument can
+// contain the words that would identify a missing server or session.
+type commandError struct {
+	err    error
+	output string
+}
+
+func (e *commandError) Error() string { return e.err.Error() + ": " + e.output }
+func (e *commandError) Unwrap() error { return e.err }
+
+func commandOutput(err error) string {
+	var failure *commandError
+	if errors.As(err, &failure) {
+		return failure.output
+	}
+	return ""
 }
 
 // runIn runs a command on the server that hosts session id. tmux has one
@@ -245,8 +265,7 @@ func (d *Driver) runIn(id string, args ...string) (string, error) {
 	return d.run(append(sessionRoute(id), args...)...)
 }
 
-// runInContext is runIn bounded by ctx, reporting when the first command
-// started.
+// runInContext is runIn bounded by ctx, reporting when the command started.
 func (d *Driver) runInContext(ctx context.Context, started func(), id string, args ...string) (string, error) {
 	return d.runContextStarted(ctx, started, append(sessionRoute(id), args...)...)
 }
@@ -339,16 +358,22 @@ func (d *Driver) SessionExistsContext(ctx context.Context, id string) (bool, err
 	if err == nil {
 		return true, nil
 	}
-	if noServer(err.Error()) || strings.Contains(err.Error(), "can't find session") || sessionMissingExit(err) {
+	out := commandOutput(err)
+	if noServer(out) || strings.HasPrefix(diagnostic(out), "can't find session:") || (out == "" && sessionMissingExit(err)) {
 		return false, nil
 	}
 	return false, err
 }
 
-// noServer recognizes both messages tmux prints when no server is up:
-// "no server running on <socket>" and, on Linux since 3.4, "error
-// connecting to <socket> (No such file or directory)".
+// psmux prefixes its diagnostics with the program name.
+func diagnostic(out string) string {
+	return strings.TrimPrefix(strings.TrimSpace(out), "psmux: ")
+}
+
+// "error connecting to" also covers permission and resource errors.
+// The socket path in either diagnostic can contain arbitrary text.
 func noServer(out string) bool {
-	return strings.Contains(out, "no server running") ||
-		strings.Contains(out, "error connecting to")
+	out = diagnostic(out)
+	return out == "no server running" || strings.HasPrefix(out, "no server running on ") ||
+		strings.HasPrefix(out, "error connecting to ") && strings.HasSuffix(out, " (No such file or directory)")
 }

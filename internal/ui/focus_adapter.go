@@ -65,6 +65,9 @@ func (m *Model) routeFocusMsg(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 	case focusruntime.FrameMsg:
 		return routed(m, m.focus.pane.ApplyFrame(uifocus.FrameMessage(msg), focusFrameHost{m}))
 
+	case focusruntime.ClipboardMsg:
+		return routed(m, m.passFocusedClipboard(msg))
+
 	case uifocus.ExtendedKeyMsg:
 		if model, cmd, ok := m.routeExtendedOnTheList(msg); ok {
 			return routed(model, cmd)
@@ -329,6 +332,19 @@ func (m *Model) focusRegionRequestCmd(request uifocus.RegionRequest) tea.Cmd {
 	}
 }
 
+func (m *Model) passFocusedClipboard(msg focusruntime.ClipboardMsg) tea.Cmd {
+	sess, ok := m.selected()
+	if !m.focused() || !ok || sess.ID != msg.SessionID {
+		return nil
+	}
+	return func() tea.Msg {
+		if err := clipboard.WriteTerminal(msg.Text); err != nil {
+			return errMsg{err}
+		}
+		return nil
+	}
+}
+
 func copyTextCmd(text string, done func(chars int) tea.Msg) tea.Cmd {
 	return func() tea.Msg {
 		if err := clipboard.WriteText(text); err != nil {
@@ -408,7 +424,11 @@ func (m *Model) enterFocus(sess store.Session) tea.Cmd {
 
 // applyFocusEffect enters focus once the dead-pane probe has run.
 func (m *Model) applyFocusEffect(request focusruntime.ProbeRequest, err error) tea.Cmd {
-	return focusruntime.ApplyProbe(focusProbeHost{m}, request, err)
+	before := m.errBar
+	cmd := focusruntime.ApplyProbe(focusProbeHost{m}, request, err)
+	selected, ok := m.selected()
+	m.answerForward(request.SessionID, m.focused() && ok && selected.ID == request.SessionID, before)
+	return cmd
 }
 
 // applyDetachEffect opens what a session asked for before it detached.
@@ -444,6 +464,9 @@ func newFocusWatch(driver *tmux.Driver, send func(tea.Msg)) *focuswatch.Watcher 
 	return focusruntime.NewWatcher(driver, focusruntime.Sink{
 		Frame: func(frame focuswatch.Frame) { send(focusruntime.FrameMessage(frame)) },
 		Lost:  func(err error) { send(errMsg{err}) },
+		Clipboard: func(sessionID, text string) {
+			send(focusruntime.ClipboardMsg{SessionID: sessionID, Text: text})
+		},
 	})
 }
 
@@ -451,7 +474,7 @@ func newFocusWatch(driver *tmux.Driver, send func(tea.Msg)) *focuswatch.Watcher 
 // captured pane owns the whole terminal body and the list waits behind it.
 func (m *Model) viewFullFocusFrame() string {
 	footer := m.footer()
-	bodyHeight := m.listBodyHeight()
+	bodyHeight := m.listBodyHeightForFooter(footer.Text)
 	// This frame paints no rail, so a click lands on no row: the list frame's
 	// hits would otherwise select a row nobody pointed at.
 	m.layout.displayedRail = uirail.Frame{}

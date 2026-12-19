@@ -27,8 +27,23 @@ import (
 type caretRoot struct{ *Model }
 
 func (r caretRoot) Focused() bool { return r.focused() }
-func (r caretRoot) BlinkCaret()   { r.focus.pane.Blink() }
+
+// BlinkCaret turns the painted caret over. Where the terminal's own cursor
+// marks the caret there is no cell to turn, so the frame stands.
+func (r caretRoot) BlinkCaret() {
+	r.focus.pane.Blink()
+	if r.hostCursorMarksCaret() {
+		r.layout.keepFrame = true
+	}
+}
+
 func (r caretRoot) CaretGen() int { return r.focus.caretGen }
+
+// hostCursorMarksCaret reports whether the terminal's own cursor shows where
+// typing lands, which leaves the caret cell unpainted.
+func (m *Model) hostCursorMarksCaret() bool {
+	return m.agentOwnsKeyboard() && m.focus.imeCursor != nil
+}
 
 // cursorBlink starts a new caret timer; the one already running stops at
 // its next blink.
@@ -128,7 +143,7 @@ func (m *Model) reviewNeedsLoader() bool {
 }
 
 func (m *Model) needsLoaderTick() bool {
-	return m.startup.Booting || m.rail.HasStatus(status.Starting) || m.reviewNeedsLoader() || m.rail.HasWorkingLoader()
+	return m.startup.Booting || m.rail.HasStatus(status.Starting) || m.reviewNeedsLoader() || m.rail.HasWorkingLoader() || len(m.ledger.lifecycle.Pending) > 0 || len(m.remoteLifecycleJobs()) > 0
 }
 
 func (m *Model) routePreviewMsg(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
@@ -227,6 +242,7 @@ func (m *Model) previewLines(width, height int, gutter string, frameOrigin ...in
 			CaretRow:       m.paneCaretRow(),
 			CursorStyle:    lipgloss.NewStyle().Foreground(uitheme.ColorBg()).Background(uitheme.ColorAccent()),
 			SelectionStyle: lipgloss.NewStyle().Foreground(uitheme.ColorBg()).Background(uitheme.ColorAccent2()),
+			HostCursor:     m.hostCursorMarksCaret(),
 		})
 		if !rendered.HasPane {
 			return m.emptyPreview(width, gutter, loader)

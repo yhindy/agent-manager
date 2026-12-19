@@ -6,6 +6,7 @@ import (
 
 	"github.com/YoanWai/agent-manager/internal/remote"
 	"github.com/YoanWai/agent-manager/internal/sessioncmd"
+	"github.com/YoanWai/agent-manager/internal/ui/spawn"
 )
 
 func TestRunTurnsEachCallIntoItsHostCommand(t *testing.T) {
@@ -81,16 +82,19 @@ func TestAFailedCallReportsAndPicksTheHostBackUp(t *testing.T) {
 	state := listedState(t, fake)
 	root := &recorder{}
 	failed := &remote.Error{Host: "box", Err: context.DeadlineExceeded}
-	call := Call{Op: Type, Host: "box", Ref: remote.Ref{Host: "box", ID: "s1"}, Name: "api", Draft: "hello", ComposerGen: 3}
+	call := Call{Op: Type, Host: "box", Ref: remote.Ref{Host: "box", ID: "s1"}, Name: "api", Submission: spawn.Submission{ID: 1, Draft: "hello"}, ComposerGen: 3}
 	if cmd := state.ApplyCall(root, call, Result{}, failed); cmd == nil {
 		t.Fatal("a failed call did not pick the host back up")
 	}
 	if want := []string{failed.Error()}; !equal(root.errs, want) {
 		t.Fatalf("errors = %q, want %q", root.errs, want)
 	}
+	if len(root.restored) != 1 || root.restored[0].ID != call.Submission.ID {
+		t.Fatalf("restored %v, want the refused prompt back on its bar", root.restored)
+	}
 }
 
-func TestASpawnFromTheFormClosesItAndAQuickSpawnClearsTheBar(t *testing.T) {
+func TestASpawnFromTheFormClosesItAndAQuickSpawnLeavesTheBarOpen(t *testing.T) {
 	state := listedState(t, &ssh{})
 	root := &recorder{}
 	state.ApplyCall(root, Call{Op: Spawn, Host: "box", FromForm: true, ComposerGen: 4}, Result{Session: sessioncmd.Session{Name: "fresh"}}, nil)
@@ -98,9 +102,9 @@ func TestASpawnFromTheFormClosesItAndAQuickSpawnClearsTheBar(t *testing.T) {
 		t.Fatalf("closed = %v, want the form", root.closed)
 	}
 	root = &recorder{}
-	state.ApplyCall(root, Call{Op: Spawn, Host: "box", ComposerGen: 5, Draft: "go"}, Result{Session: sessioncmd.Session{Name: "fresh"}}, nil)
-	if root.cleared != 1 || len(root.closed) != 0 {
-		t.Fatalf("cleared %d, closed %v", root.cleared, root.closed)
+	state.ApplyCall(root, Call{Op: Spawn, Host: "box", ComposerGen: 5, Submission: spawn.Submission{ID: 1, Draft: "go"}}, Result{Session: sessioncmd.Session{Name: "fresh"}}, nil)
+	if len(root.closed) != 0 {
+		t.Fatalf("closed %v, want the bar left open", root.closed)
 	}
 	if want := "started fresh on box"; len(root.done) != 1 || root.done[0] != want {
 		t.Fatalf("status = %q, want %q", root.done, want)

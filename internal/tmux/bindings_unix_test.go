@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/YoanWai/agent-manager/internal/keybind"
+	"github.com/YoanWai/agent-manager/internal/keybind/keybindtest"
+	"github.com/YoanWai/agent-manager/internal/testenv"
 )
 
 // attachedClient attaches a real client to session id from a pane of a
@@ -41,12 +43,8 @@ func attachedClient(t *testing.T, driver *Driver, id string) (press func(key str
 
 func waitFor(t *testing.T, what string, done func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
-	for !done() {
-		if time.Now().After(deadline) {
-			t.Fatalf("timed out waiting for %s", what)
-		}
-		time.Sleep(20 * time.Millisecond)
+	if !testenv.WaitFor(5*time.Second, done) {
+		t.Fatalf("timed out waiting for %s", what)
 	}
 }
 
@@ -56,15 +54,11 @@ func waitFor(t *testing.T, what string, done func() bool) {
 func promptHeadStub(t *testing.T) (check, answer, asked string) {
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), "it's #here")
-	if err := os.Mkdir(dir, 0o755); err != nil {
-		t.Fatal(err)
-	}
+	testenv.Must(t, os.Mkdir(dir, 0o755))
 	answer, asked = filepath.Join(dir, "answer"), filepath.Join(dir, "asked")
 	script := "#!/bin/sh\nprintf '%s' \"$2\" > " + ShellQuote(asked) + "\nexit \"$(cat " + ShellQuote(answer) + ")\"\n"
 	stub := filepath.Join(dir, "check")
-	if err := os.WriteFile(stub, []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	testenv.Must(t, os.WriteFile(stub, []byte(script), 0o755))
 	return ShellQuote(stub) + " prompt-head", answer, asked
 }
 
@@ -114,9 +108,7 @@ func TestLeftAtThePromptHeadDetachesAnAttachedClient(t *testing.T) {
 	}
 	answerWith := func(status string) {
 		t.Helper()
-		if err := os.WriteFile(answer, []byte(status), 0o644); err != nil {
-			t.Fatal(err)
-		}
+		testenv.Must(t, os.WriteFile(answer, []byte(status), 0o644))
 	}
 	press, attached := attachedClient(t, driver, id)
 
@@ -228,7 +220,7 @@ func TestALeaderOnTheTmuxPrefixRequestsAJump(t *testing.T) {
 		t.Fatalf("Create: %v", err)
 	}
 	t.Cleanup(func() { driver.Kill(id); driver.ClearRequest(id) })
-	driver.SetSessionKeys(keybind.DefaultSession().With(keybind.Leader, bindingOf(t, "ctrl+a")))
+	driver.SetSessionKeys(keybind.DefaultSession().With(keybind.Leader, keybindtest.Binding(t, "ctrl+a")))
 	t.Cleanup(func() { driver.SetSessionKeys(keybind.DefaultSession()); driver.EnsureBindings() })
 	if err := driver.EnsureBindings(); err != nil {
 		t.Fatalf("EnsureBindings: %v", err)

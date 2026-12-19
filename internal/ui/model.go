@@ -81,6 +81,7 @@ type layoutState struct {
 	split         uigeometry.Gesture
 	panes         uigeometrypanes.Panes
 	displayedRail uirail.Frame
+	railCache     uirail.RenderCache
 	// card places the last card painted and its body, for clicks.
 	card cardRect
 	// keyHits are the key pairs this frame painted, for clicks.
@@ -108,6 +109,8 @@ type focusState struct {
 	// imeCursor is the cell the input method opens beside, owned here
 	// because the frame writer publishes into it.
 	imeCursor *uiframe.CursorAnchor
+	// forward is the focus request waiting on its open.
+	forward pendingForward
 }
 
 type mouseCapture struct {
@@ -226,6 +229,7 @@ func newView(deps Dependencies, version string) (*Model, error) {
 			engine:      engine,
 			setSnapshot: st.SetSnapshot,
 			events:      deps.Events,
+			now:         time.Now,
 		},
 		rail:      uirailpersist.Load(st),
 		ssh:       uilink.New(remote.New(deps.ProfileDir), connections),
