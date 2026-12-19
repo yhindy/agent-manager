@@ -125,7 +125,7 @@ func TestFrameFitsTerminal(t *testing.T) {
 // block so the window margin cannot inherit pane tone and smear past the
 // corner, and the last is narrowed to the bleed's half width so the fill
 // closes at the corner instead of jutting right. The top row's corner is
-// also a sextant, which is what keeps its edge level with the run beside it.
+// a half-block quadrant, the bottom's mirror.
 func TestPaneSoftEdges(t *testing.T) {
 	m := shotModel()
 	rows := strings.Split(preparedView(m), "\n")
@@ -133,23 +133,23 @@ func TestPaneSoftEdges(t *testing.T) {
 
 	top := []rune(ansi.Strip(rows[m.headerRows()]))
 	bottom := []rune(ansi.Strip(rows[m.headerRows()+1+m.listBodyHeight()]))
-	if top[0] != '🬹' || bottom[0] != '▀' {
+	if top[0] != '▄' || bottom[0] != '▀' {
 		t.Fatalf("edge rows should open with foreground blocks, got %q and %q",
 			string(top[0]), string(bottom[0]))
 	}
 	for col := 1; col <= leftWidth; col++ {
-		if top[col] != '🬂' {
-			t.Fatalf("top edge col %d is %q, want 🬂:\n%s", col, string(top[col]), string(top))
+		if top[col] != '▀' {
+			t.Fatalf("top edge col %d is %q, want ▀:\n%s", col, string(top[col]), string(top))
 		}
 		if bottom[col] != '▄' {
 			t.Fatalf("bottom edge col %d is %q, want ▄:\n%s", col, string(bottom[col]), string(bottom))
 		}
 	}
-	if top[leftWidth+1] != '🬨' || bottom[leftWidth+1] != '▟' {
+	if top[leftWidth+1] != '▜' || bottom[leftWidth+1] != '▟' {
 		t.Fatalf("edge rows should close on the bleed's half width, got %q and %q",
 			string(top[leftWidth+1]), string(bottom[leftWidth+1]))
 	}
-	if top[leftWidth+2] == '🬂' || bottom[leftWidth+2] == '▄' {
+	if top[leftWidth+2] == '▀' || bottom[leftWidth+2] == '▄' {
 		t.Fatalf("the bleed should stop after the seam's edge column")
 	}
 	for i := m.headerRows() + 1; i < m.headerRows()+1+m.listBodyHeight(); i++ {

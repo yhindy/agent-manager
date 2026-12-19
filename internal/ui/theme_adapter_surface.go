@@ -10,19 +10,12 @@ import (
 	"github.com/charmbracelet/lipgloss"
 )
 
-// railTopRow opens the body a third of a cell under the wordmark. Sextants,
-// not half blocks: no half block fits the corner over the half-width bleed
-// column at the height of the run beside it, so that cell always stepped.
+// railTopRow opens the body half a cell under the wordmark, in the half
+// blocks the bottom edge uses. Sextants fit the corner more closely, but
+// they sit in Symbols for Legacy Computing, which few fonts carry and
+// mosh does not know the width of, so they came through as question marks.
 func (m *Model) railTopRow(paneWidth, width int) string {
-	if m.prefs.glyphMode.Effective() == presentation.GlyphModeBasic || paneWidth < 2 || paneWidth >= width {
-		return uitheme.Paint(uitheme.Hrule(width), width, uitheme.BackdropHex())
-	}
-	fill := lipgloss.NewStyle().Foreground(lipgloss.Color(uitheme.PanelHex()))
-	first := uitheme.Plain(fill.Render("🬹"), 1)
-	interior := lipgloss.NewStyle().Foreground(uitheme.ColorBg()).Render(strings.Repeat("🬂", paneWidth-1))
-	last := lipgloss.NewStyle().Foreground(uitheme.ColorBg()).Render("🬨")
-	return first + uitheme.Paint(interior, paneWidth-1, uitheme.PanelHex()) + uitheme.Paint(last, 1, uitheme.PanelHex()) +
-		uitheme.Paint(uitheme.Hrule(width-paneWidth-1), width-paneWidth-1, uitheme.BackdropHex())
+	return m.boundedRuleRow(paneWidth, width, "▀")
 }
 
 // boundedRuleRow closes the body. Over the pane it draws half blocks in the

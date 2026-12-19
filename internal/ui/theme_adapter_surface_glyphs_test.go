@@ -44,7 +44,7 @@ func TestCompatibleTopEdgeKeepsFrameGeometry(t *testing.T) {
 		}
 	}
 	m.prefs.glyphMode = presentation.GlyphModeAdvanced
-	if got := ansi.Strip(m.railTopRow(30, 80)); !strings.HasPrefix(got, "🬹"+strings.Repeat("🬂", 29)+"🬨") {
+	if got := ansi.Strip(m.railTopRow(30, 80)); !strings.HasPrefix(got, "▄"+strings.Repeat("▀", 29)+"▜") {
 		t.Fatalf("Advanced edge changed: %q", got)
 	}
 }
