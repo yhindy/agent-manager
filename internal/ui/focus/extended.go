@@ -64,6 +64,9 @@ func ExtendedKey(msg tea.Msg) tea.Msg {
 	if !ok {
 		return msg
 	}
+	if key, ok := MetaKey(sequence); ok {
+		return key
+	}
 	name, ok := ExtendedKeyName(sequence)
 	if !ok {
 		return msg
@@ -133,6 +136,55 @@ func ExtendedKeyName(sequence []byte) (string, bool) {
 		prefix += "S-"
 	}
 	return prefix + key, true
+}
+
+// metaBit is xterm's Meta modifier, which iTerm reports for Option held
+// with an arrow when Option is set to act as Meta.
+const metaBit = 8
+
+var metaKeys = map[byte][2]tea.KeyType{
+	// bare, shifted
+	'A': {tea.KeyUp, tea.KeyShiftUp},
+	'B': {tea.KeyDown, tea.KeyShiftDown},
+	'C': {tea.KeyRight, tea.KeyShiftRight},
+	'D': {tea.KeyLeft, tea.KeyShiftLeft},
+	'H': {tea.KeyHome, tea.KeyShiftHome},
+	'F': {tea.KeyEnd, tea.KeyShiftEnd},
+}
+
+// MetaKey reads CSI 1;<mods> A-D/H/F with the Meta bit set, which Bubble Tea
+// does not know and would drop. iTerm sends it for Option+←→ (CSI 1;9D).
+// Meta is read as Alt, the modifier every agent knows, and Option+← and →
+// become alt+b and alt+f: the word jump readline, the shell and the agents'
+// prompts all take, where the arrow form reaches only some of them.
+func MetaKey(sequence []byte) (tea.KeyMsg, bool) {
+	body, ok := strings.CutPrefix(string(sequence), "\x1b[1;")
+	if !ok || len(body) < 2 {
+		return tea.KeyMsg{}, false
+	}
+	final := body[len(body)-1]
+	keys, ok := metaKeys[final]
+	if !ok {
+		return tea.KeyMsg{}, false
+	}
+	mods, ok := decimal(body[:len(body)-1])
+	if !ok || mods < 1 {
+		return tea.KeyMsg{}, false
+	}
+	bits := mods - 1
+	if bits&metaBit == 0 || bits&^(shiftBit|altBit|ctrlBit|metaBit) != 0 || bits&ctrlBit != 0 {
+		return tea.KeyMsg{}, false
+	}
+	if bits&shiftBit != 0 {
+		return tea.KeyMsg{Type: keys[1], Alt: true}, true
+	}
+	switch final {
+	case 'D':
+		return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'b'}, Alt: true}, true
+	case 'C':
+		return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'f'}, Alt: true}, true
+	}
+	return tea.KeyMsg{Type: keys[0], Alt: true}, true
 }
 
 func decimal(field string) (int, bool) {

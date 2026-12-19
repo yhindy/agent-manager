@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"io"
+	"strings"
 	"testing"
 	"time"
 
@@ -134,5 +135,65 @@ func TestReachesLegacyPane(t *testing.T) {
 		if got := reachesLegacyPane(name); got != want {
 			t.Errorf("reachesLegacyPane(%q) = %t, want %t", name, got, want)
 		}
+	}
+}
+
+// iTerm sends Option+←→ with the Meta bit, a form Bubble Tea drops.
+func TestMetaArrowsBecomeWordJumps(t *testing.T) {
+	for sequence, want := range map[string]string{
+		"\x1b[1;9D":  "alt+b",
+		"\x1b[1;9C":  "alt+f",
+		"\x1b[1;11D": "alt+b", // Meta and Alt both
+		"\x1b[1;9A":  "alt+up",
+		"\x1b[1;10D": "alt+shift+left",
+		"\x1b[1;9H":  "alt+home",
+	} {
+		key, ok := MetaKey([]byte(sequence))
+		if !ok || key.String() != want {
+			t.Errorf("%q read as %q (ok=%v), want %s", sequence, key.String(), ok, want)
+		}
+	}
+	for _, sequence := range []string{"\x1b[1;3D", "\x1b[1;5D", "\x1b[1;13D", "\x1b[1;9Z", "\x1b[2;9D"} {
+		if key, ok := MetaKey([]byte(sequence)); ok {
+			t.Errorf("%q read as %q, want it left to the other readers", sequence, key.String())
+		}
+	}
+}
+
+type keyRecorder struct{ got []string }
+
+func (r *keyRecorder) Init() tea.Cmd { return nil }
+
+func (r *keyRecorder) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	if key, ok := msg.(tea.KeyMsg); ok {
+		r.got = append(r.got, key.String())
+		if len(r.got) == 2 {
+			return r, tea.Quit
+		}
+	}
+	return r, nil
+}
+
+func (r *keyRecorder) View() string { return "" }
+
+// The bytes iTerm sent for Option+← and Option+→, read the way the
+// manager reads its terminal, arrive as word jumps rather than nothing.
+func TestITermOptionArrowsReachTheProgram(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	recorder := &keyRecorder{}
+	program := tea.NewProgram(recorder,
+		tea.WithContext(ctx),
+		tea.WithInput(bytes.NewReader([]byte("\x1b[1;9D\x1b[1;9C"))),
+		tea.WithOutput(io.Discard),
+		tea.WithoutRenderer(),
+		tea.WithoutSignalHandler(),
+		tea.WithFilter(func(_ tea.Model, msg tea.Msg) tea.Msg { return ExtendedKey(msg) }),
+	)
+	if _, err := program.Run(); err != nil {
+		t.Fatalf("Run: %v, got %v", err, recorder.got)
+	}
+	if strings.Join(recorder.got, " ") != "alt+b alt+f" {
+		t.Fatalf("read %v, want alt+b alt+f", recorder.got)
 	}
 }

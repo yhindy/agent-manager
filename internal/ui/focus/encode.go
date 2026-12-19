@@ -31,6 +31,8 @@ func init() {
 		tea.KeyCtrlLeft:   "C-Left",
 		tea.KeyCtrlRight:  "C-Right",
 		tea.KeyHome:       "Home",
+		tea.KeyShiftHome:  "S-Home",
+		tea.KeyShiftEnd:   "S-End",
 		tea.KeyEnd:        "End",
 		tea.KeyPgUp:       "PPage",
 		tea.KeyPgDown:     "NPage",
