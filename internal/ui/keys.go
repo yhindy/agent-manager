@@ -52,6 +52,9 @@ func (m *Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.Pop()
 		return m, nil
 	}
+	if m.paletteKey(msg) {
+		return m, m.openPalette()
+	}
 	if cmd, ok := m.leaderKey(msg); ok {
 		return m, cmd
 	}

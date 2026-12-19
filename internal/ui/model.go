@@ -102,6 +102,9 @@ type focusState struct {
 	leaderArmed bool
 	// caretGen is the generation of the running caret blink timer.
 	caretGen int
+	// palette is the command palette's memory, opened like the leader's
+	// jumps from the list or over a focused session.
+	palette paletteMemory
 	// imeCursor is the cell the input method opens beside, owned here
 	// because the frame writer publishes into it.
 	imeCursor *uiframe.CursorAnchor
