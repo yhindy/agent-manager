@@ -75,10 +75,9 @@ func (m *Model) jumpToNumber(n int) tea.Cmd {
 	return m.jumpTo(id)
 }
 
-// jumpToWaiting selects the next agent after the selected one that waits
-// on the user, wrapping, so pressing it again walks every such agent in
-// turn. It only moves the selection: the preview shows the agent, and the
-// open key goes in. A focused session is left for the list.
+// jumpToWaiting opens the next agent after the selected one that waits on
+// the user, wrapping, the way 1-9 open theirs, so pressing it again walks
+// every such agent in turn.
 func (m *Model) jumpToWaiting() tea.Cmd {
 	from := ""
 	if sess, ok := m.selected(); ok {
@@ -89,22 +88,7 @@ func (m *Model) jumpToWaiting() tea.Cmd {
 		m.reportDone("no other agent is waiting on you")
 		return nil
 	}
-	return m.selectOnly(id)
-}
-
-// selectOnly puts the list's cursor on the agent without opening it.
-func (m *Model) selectOnly(id string) tea.Cmd {
-	var leave tea.Cmd
-	if m.focused() {
-		leave = m.leaveFocus()
-	}
-	decision, ok := m.rail.Reveal(id)
-	if !ok {
-		m.reportErr("that agent is not in the list")
-		return leave
-	}
-	_, cmd := m.applyRailDecision(decision)
-	return tea.Batch(leave, cmd)
+	return m.jumpTo(id)
 }
 
 func attentionStatus(state string) bool {
@@ -148,19 +132,17 @@ func (m *Model) attachNumber(n int) tea.Cmd {
 	return m.attachRevealed(id)
 }
 
-// attachWaiting is the leader's w from an attached session: the session is
-// left, and the list selects the next agent waiting on the user.
+// attachWaiting is the leader's w from an attached session: the next
+// agent waiting on the user is attached in turn, as 1-9 attach theirs.
 func (m *Model) attachWaiting(from string) tea.Cmd {
-	m.requestRefresh()
 	id, ok := m.rail.NextAttention(from)
 	if !ok {
-		if decision, found := m.rail.Reveal(from); found {
-			m.applyRailDecision(decision)
-		}
+		m.focusSession(from)
 		m.reportDone("no other agent is waiting on you")
+		m.requestRefresh()
 		return nil
 	}
-	return m.selectOnly(id)
+	return m.attachRevealed(id)
 }
 
 func (m *Model) attachRevealed(id string) tea.Cmd {
