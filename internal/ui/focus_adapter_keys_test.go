@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/YoanWai/agent-manager/internal/config"
+	"github.com/YoanWai/agent-manager/internal/keybind"
 	"github.com/YoanWai/agent-manager/internal/status"
 	"github.com/YoanWai/agent-manager/internal/testenv"
 	"github.com/YoanWai/agent-manager/internal/testfixture"
@@ -1946,5 +1947,48 @@ func TestKillingTheFocusedSessionReportsNoLoss(t *testing.T) {
 		case <-quiet:
 			return
 		}
+	}
+}
+
+// ctrl+t is Antigravity's send-now key, and the manager binds nothing to
+// it inside a session: a focused session hands it to the agent, with the
+// leader on ctrl+a as well.
+func TestCtrlTReachesAFocusedAgent(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("cat -v reads keys on unix")
+	}
+	m := buildModel(t)
+	leader, err := keybind.Parse("ctrl+a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.services.keys = m.services.keys.With(keybind.Leader, keybind.Keys(leader))
+	m.services.cfg.Tools["key-echo"] = config.Tool{Command: "sh -c 'stty -ixon -iexten raw -echo; exec cat -v'", DefaultStatus: status.Idle}
+	createSessionOn(t, m, "ctrl-t-pass-through", "key-echo", t.TempDir())
+	m.selectSessionRow(t, "ctrl-t-pass-through")
+	sess := railSelectedSession(m)
+	waitForPaneChild(t, m, sess.ID, "cat")
+	updated, _ := m.handleKey(tea.KeyMsg{Type: tea.KeyEnter})
+	m = updated.(*Model)
+	m.drainEffects(t)
+	if !m.focused() {
+		t.Fatal("the session did not focus")
+	}
+	updated, _ = m.handleKey(tea.KeyMsg{Type: tea.KeyCtrlT})
+	m = updated.(*Model)
+	m.drainEffects(t)
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		pane, err := m.services.tmux.CapturePane(sess.ID)
+		if err != nil {
+			t.Fatalf("capture: %v", err)
+		}
+		if strings.Contains(pane, "^T") {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("ctrl+t never reached the agent: %q", pane)
+		}
+		time.Sleep(30 * time.Millisecond)
 	}
 }
