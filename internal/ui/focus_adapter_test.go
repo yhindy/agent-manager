@@ -193,7 +193,6 @@ func TestFocusHandoffPutsThePointerBack(t *testing.T) {
 	t.Cleanup(func() { termseq.Out = previous })
 
 	handoffs := map[string]func(m *Model){
-		"link page": func(m *Model) { m.routeFocusMsg(linkPageMsg{url: "https://example.com/docs"}) },
 		"editor": func(m *Model) {
 			m.launchEditor(uisession.Launch{Command: exec.Command("vi"), Name: "vi"}, editorReturnTarget{})
 		},

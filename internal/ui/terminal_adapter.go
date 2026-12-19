@@ -214,7 +214,11 @@ type (
 		err     error
 		copyErr error
 	}
-	linkPageMsg    struct{ url string }
+	linkPageMsg   struct{ url string }
+	linkCopiedMsg struct {
+		url string
+		err error
+	}
 	linkOpenErrMsg struct{ err error }
 )
 

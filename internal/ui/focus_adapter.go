@@ -25,6 +25,7 @@ import (
 	uiterminal "github.com/YoanWai/agent-manager/internal/ui/terminal"
 	uitheme "github.com/YoanWai/agent-manager/internal/ui/theme"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 )
 
 func (m *Model) routeFocusMsg(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
@@ -34,8 +35,19 @@ func (m *Model) routeFocusMsg(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 		return routed(m, nil)
 
 	case linkPageMsg:
-		m.handOffTerminal()
-		return routed(m, uiterminal.ShowLinkPage(msg.url))
+		// Over SSH a browser started here opens out of sight, so the link
+		// goes to the clipboard of the terminal the user sits at, with a
+		// note, rather than taking the screen over to print it.
+		url := msg.url
+		return routed(m, func() tea.Msg { return linkCopiedMsg{url: url, err: copyBrowserURL(url)} })
+
+	case linkCopiedMsg:
+		if msg.err != nil {
+			m.reportErr(fmt.Sprintf("could not copy the link: %v", msg.err))
+			return routed(m, nil)
+		}
+		m.reportDone("link copied: " + ansi.Truncate(msg.url, 60, "…"))
+		return routed(m, nil)
 
 	case uifocus.CopiedMessage:
 		// The clipboard writer runs off the update loop and can take hundreds

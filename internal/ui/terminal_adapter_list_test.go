@@ -716,12 +716,26 @@ func TestLinkOpenFailureReachesTheErrorBar(t *testing.T) {
 	}
 }
 
-func TestLinkPageMsgHandsTheTerminalOver(t *testing.T) {
-	t.Parallel()
+// Over SSH a clicked link lands on the clipboard with a note; the screen
+// stays the manager's.
+func TestLinkPageMsgCopiesTheLink(t *testing.T) {
 	m := buildModel(t)
+	var copied string
+	copyBrowserURL = func(target string) error {
+		copied = target
+		return nil
+	}
+	t.Cleanup(func() { copyBrowserURL = clipboard.WriteText })
 	_, cmd := m.Update(linkPageMsg{url: "https://example.com/manual"})
-	if cmd == nil || cmd() == nil {
+	if cmd == nil {
 		t.Fatal("a link page message started nothing")
+	}
+	m.Update(cmd())
+	if copied != "https://example.com/manual" {
+		t.Fatalf("copied %q, want the link", copied)
+	}
+	if !strings.Contains(m.errBar.text, "link copied") {
+		t.Fatalf("bar = %q, want a copied note", m.errBar.text)
 	}
 }
 
