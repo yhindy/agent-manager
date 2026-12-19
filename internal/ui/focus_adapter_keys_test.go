@@ -12,6 +12,7 @@ import (
 	"github.com/YoanWai/agent-manager/internal/config"
 	"github.com/YoanWai/agent-manager/internal/keybind"
 	"github.com/YoanWai/agent-manager/internal/status"
+	"github.com/YoanWai/agent-manager/internal/store"
 	"github.com/YoanWai/agent-manager/internal/testenv"
 	"github.com/YoanWai/agent-manager/internal/testfixture"
 	"github.com/YoanWai/agent-manager/internal/tmux"
@@ -1954,6 +1955,32 @@ func TestKillingTheFocusedSessionReportsNoLoss(t *testing.T) {
 // it inside a session: a focused session hands it to the agent, with the
 // leader on ctrl+a as well.
 func TestCtrlTReachesAFocusedAgent(t *testing.T) {
+	m, sess := keyEchoFocused(t, "ctrl-t-pass-through")
+	updated, _ := m.handleKey(tea.KeyMsg{Type: tea.KeyCtrlT})
+	m = updated.(*Model)
+	m.drainEffects(t)
+	waitForPaneText(t, m, sess.ID, "^T")
+}
+
+// iTerm's cmd+← sends ctrl+a, the leader here, so the arrow after it must
+// still reach the agent rather than vanish as an unknown leader key.
+func TestAnArrowAfterTheLeaderReachesAFocusedAgent(t *testing.T) {
+	m, sess := keyEchoFocused(t, "leader-pass-through")
+	for _, key := range []tea.KeyMsg{{Type: tea.KeyCtrlA}, {Type: tea.KeyRight}} {
+		updated, _ := m.handleKey(key)
+		m = updated.(*Model)
+		m.drainEffects(t)
+	}
+	if !m.focused() {
+		t.Fatal("the leader and an arrow left the agent")
+	}
+	waitForPaneText(t, m, sess.ID, "^A^[[C")
+}
+
+// keyEchoFocused focuses a session whose pane echoes every key it reads,
+// with the leader on ctrl+a as the user has it.
+func keyEchoFocused(t *testing.T, name string) (*Model, store.Session) {
+	t.Helper()
 	if runtime.GOOS == "windows" {
 		t.Skip("cat -v reads keys on unix")
 	}
@@ -1964,8 +1991,8 @@ func TestCtrlTReachesAFocusedAgent(t *testing.T) {
 	}
 	m.services.keys = m.services.keys.With(keybind.Leader, keybind.Keys(leader))
 	m.services.cfg.Tools["key-echo"] = config.Tool{Command: "sh -c 'stty -ixon -iexten raw -echo; exec cat -v'", DefaultStatus: status.Idle}
-	createSessionOn(t, m, "ctrl-t-pass-through", "key-echo", t.TempDir())
-	m.selectSessionRow(t, "ctrl-t-pass-through")
+	createSessionOn(t, m, name, "key-echo", t.TempDir())
+	m.selectSessionRow(t, name)
 	sess := railSelectedSession(m)
 	waitForPaneChild(t, m, sess.ID, "cat")
 	updated, _ := m.handleKey(tea.KeyMsg{Type: tea.KeyEnter})
@@ -1974,20 +2001,22 @@ func TestCtrlTReachesAFocusedAgent(t *testing.T) {
 	if !m.focused() {
 		t.Fatal("the session did not focus")
 	}
-	updated, _ = m.handleKey(tea.KeyMsg{Type: tea.KeyCtrlT})
-	m = updated.(*Model)
-	m.drainEffects(t)
+	return m, sess
+}
+
+func waitForPaneText(t *testing.T, m *Model, id, text string) {
+	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
 	for {
-		pane, err := m.services.tmux.CapturePane(sess.ID)
+		pane, err := m.services.tmux.CapturePane(id)
 		if err != nil {
 			t.Fatalf("capture: %v", err)
 		}
-		if strings.Contains(pane, "^T") {
+		if strings.Contains(pane, text) {
 			return
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("ctrl+t never reached the agent: %q", pane)
+			t.Fatalf("%q never reached the agent: %q", text, pane)
 		}
 		time.Sleep(30 * time.Millisecond)
 	}

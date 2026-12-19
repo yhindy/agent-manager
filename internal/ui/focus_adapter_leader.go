@@ -5,6 +5,7 @@ import (
 
 	"github.com/YoanWai/agent-manager/internal/keybind"
 	uifocus "github.com/YoanWai/agent-manager/internal/ui/focus"
+	uiframe "github.com/YoanWai/agent-manager/internal/ui/frame"
 	uirail "github.com/YoanWai/agent-manager/internal/ui/rail"
 	tea "github.com/charmbracelet/bubbletea"
 )
@@ -13,10 +14,11 @@ import (
 const leaderHint = "leader: 1-9 selects that agent · w the next one waiting on you · n/p next/previous · k the command palette · again sends the key"
 
 // leaderKey runs the leader and the key after it, on the list and in a
-// focused session alike: 1-9 opens that agent, w the next agent waiting on
+// focused session alike: 1-9 selects that agent, w the next agent waiting on
 // the user, and the leader again reaches a focused agent as itself. Any
-// other key after the leader is dropped, as tmux drops a key its prefix
-// table does not hold. It reports false for every key it leaves alone.
+// other key after the leader is dropped on the list, as tmux drops a key
+// its prefix table does not hold; in a focused session it reaches the
+// agent with the leader before it. It reports false for every key it leaves alone.
 func (m *Model) leaderKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 	if !m.leaderReachable() {
 		m.focus.leaderArmed = false
@@ -53,8 +55,26 @@ func (m *Model) leaderKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 		return m.stepAgent(-1), true
 	case name == "k":
 		return m.openPalette(), true
+	case m.focused():
+		// A key the leader has no use for reaches the agent with the
+		// leader before it, rather than vanishing: a terminal that sends
+		// the leader for a key of its own (iTerm's cmd+← sends ctrl+a, the
+		// shell's start of line) would otherwise eat the key after it.
+		_, sendLeader := m.handleFocusKey(m.leaderPress())
+		_, sendKey := m.handleFocusKey(msg)
+		return tea.Sequence(sendLeader, sendKey), true
 	}
 	return nil, true
+}
+
+// leaderPress is the leader as the key the terminal sends for it.
+func (m *Model) leaderPress() tea.KeyMsg {
+	keys := m.services.keys.Binding(keybind.Leader).Keys()
+	if len(keys) == 0 {
+		return tea.KeyMsg{}
+	}
+	press, _ := uiframe.LegendKey(keys[0].Tea())
+	return press
 }
 
 // leaderReachable is whether the manager reads the leader now: on the list
