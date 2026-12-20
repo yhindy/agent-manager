@@ -304,7 +304,7 @@ var listActions = []Action{
 	{Down, "move the cursor down", keys("down", "j")},
 	{Open, "session: focus it (or attach); group: fold it", keys("enter")},
 	{Attach, "session: attach it (or focus)", keys("A")},
-	{StepIn, "step in: focus the session, open the group", keys("right")},
+	{StepIn, "step in: focus the session, open the group", keys("right", "l")},
 	{StepOut, "step out: close the group", keys("left")},
 	{ReorderUp, "move the row up among its siblings", keys("shift+up", "K")},
 	{ReorderDown, "move the row down among its siblings", keys("shift+down", "J")},

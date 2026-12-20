@@ -297,8 +297,8 @@ func TestStepInFollowsTheArrowStepValue(t *testing.T) {
 			ListKeys: keybind.DefaultList(), EnterFocuses: true, ArrowStep: true, StepInAttaches: tc.attaches,
 			RowOK: true, Row: selection, Session: Session{ID: "agent"},
 		})
-		if !slices.Contains(legend.Pairs, [2]string{"→", tc.label}) {
-			t.Errorf("attaches = %v: the legend lacks → %s: %v", tc.attaches, tc.label, legend.Pairs)
+		if !slices.Contains(legend.Pairs, [2]string{"→/l", tc.label}) {
+			t.Errorf("attaches = %v: the legend lacks →/l %s: %v", tc.attaches, tc.label, legend.Pairs)
 		}
 	}
 }

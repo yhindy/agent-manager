@@ -625,9 +625,9 @@ func TestArrowStepFooterHintsFollowSetting(t *testing.T) {
 		m.base = baseList
 		m.clearSurfaces()
 		m.selectSessionRow(t, "arrow-hints")
-		assertHint("session", "→ focus", enabled)
+		assertHint("session", "→/l focus", enabled)
 		m.selectGroupRow(t, "arrow-group")
-		assertHint("group", "←/→ close / open", enabled)
+		assertHint("group", "←/→/l close / open", enabled)
 		m.push(newFocusSurface(m))
 		assertHint("focus", "← prompt start: back", enabled)
 	}

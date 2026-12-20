@@ -176,7 +176,7 @@ func TestCatalogArrowRowsFollowTheSetting(t *testing.T) {
 		ctx := testContext(84)
 		ctx.ArrowStep = enabled
 		for _, row := range []struct{ title, key string }{
-			{"list", "→"},
+			{"list", "→ / l"},
 			{"list", "←"},
 			{"inside a session (attached or focused)", "←"},
 		} {
@@ -208,14 +208,14 @@ func TestCatalogArrowRowsNameTheAttachStep(t *testing.T) {
 	if got := does(ctx, inside, "←"); got != "focused: back to the manager, at the prompt's start" {
 		t.Errorf("focus default ← = %q", got)
 	}
-	if got := does(ctx, "list", "→"); got != "step in: focus the session, open the group" {
+	if got := does(ctx, "list", "→ / l"); got != "step in: focus the session, open the group" {
 		t.Errorf("focus default → = %q", got)
 	}
 	ctx.ArrowAttach = true
 	if got := does(ctx, inside, "←"); got != "focused: back to the manager, at the prompt's start" {
 		t.Errorf("attach ← on a host that leaves it to the agent = %q", got)
 	}
-	if got := does(ctx, "list", "→"); got != "step in: attach to the session full screen, open the group" {
+	if got := does(ctx, "list", "→ / l"); got != "step in: attach to the session full screen, open the group" {
 		t.Errorf("attach → = %q", got)
 	}
 	ctx.AttachedBack = true

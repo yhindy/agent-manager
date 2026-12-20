@@ -9,7 +9,7 @@
               │   […]               the row's actions, or right click                                    │
               │   drag =            move the row, into another group too, or click it for up/down        │
               │   click a key       in a footer or a card's foot, run it as if typed                     │
-              │   right             step in: focus the session, open the group                           │
+              │   right / l         step in: focus the session, open the group                           │
               │   left              step out: close the group                                            │
               │   shift+up / K      reorder the row up among its siblings                                │
               │   shift+down / J    reorder the row down among its siblings                              │
