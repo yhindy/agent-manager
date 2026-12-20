@@ -6,6 +6,7 @@ import (
 	"github.com/YoanWai/agent-manager/internal/keybind"
 	uifocus "github.com/YoanWai/agent-manager/internal/ui/focus"
 	uiframe "github.com/YoanWai/agent-manager/internal/ui/frame"
+	uiquick "github.com/YoanWai/agent-manager/internal/ui/quick"
 	uirail "github.com/YoanWai/agent-manager/internal/ui/rail"
 	tea "github.com/charmbracelet/bubbletea"
 )
@@ -44,6 +45,10 @@ func (m *Model) leaderKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 			_, cmd := m.handleFocusKey(msg)
 			return cmd, true
 		}
+		if m.quickBarOnTop() {
+			cmd, _ := m.surfaceKey(msg)
+			return cmd, true
+		}
 		return nil, true
 	case msg.Type == tea.KeyRunes && !msg.Paste && len(msg.Runes) > 0 && msg.Runes[0] >= '1' && msg.Runes[0] <= '9':
 		return m.jumpToNumber(int(msg.Runes[0] - '0')), true
@@ -63,8 +68,24 @@ func (m *Model) leaderKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 		_, sendLeader := m.handleFocusKey(m.leaderPress())
 		_, sendKey := m.handleFocusKey(msg)
 		return tea.Sequence(sendLeader, sendKey), true
+	case m.quickBarOnTop():
+		// The prompt bar edits text: the leader and the key both reach it,
+		// as they would with no leader set.
+		sendLeader, _ := m.surfaceKey(m.leaderPress())
+		sendKey, _ := m.surfaceKey(msg)
+		return tea.Sequence(sendLeader, sendKey), true
 	}
 	return nil, true
+}
+
+// quickBarOnTop is whether the docked prompt bar is the surface on top.
+func (m *Model) quickBarOnTop() bool {
+	top, onSurface := m.top()
+	if !onSurface {
+		return false
+	}
+	_, bar := top.(*uiquick.Surface)
+	return bar
 }
 
 // leaderPress is the leader as the key the terminal sends for it.
@@ -78,7 +99,8 @@ func (m *Model) leaderPress() tea.KeyMsg {
 }
 
 // leaderReachable is whether the manager reads the leader now: on the list
-// in browse mode, or in a focused session with no card over it. A dialog,
+// in browse mode, in a focused session with no card over it, or in the
+// docked prompt bar. A dialog,
 // the review, or the list's search keeps every key it is given.
 func (m *Model) leaderReachable() bool {
 	if m.base != baseList {
@@ -88,8 +110,11 @@ func (m *Model) leaderReachable() bool {
 	if !onSurface {
 		return !m.rail.Busy()
 	}
-	_, focused := top.(*uifocus.Surface)
-	return focused
+	switch top.(type) {
+	case *uifocus.Surface, *uiquick.Surface:
+		return true
+	}
+	return false
 }
 
 func (m *Model) jumpToNumber(n int) tea.Cmd {
@@ -147,6 +172,10 @@ func (m *Model) selectAgent(id string) tea.Cmd {
 	}
 	m.gens.foreground++
 	_, cmd := m.applyRailDecision(decision)
+	if m.quickBarOnTop() {
+		// The bar keeps its draft and now answers this agent.
+		cmd = tea.Batch(cmd, m.quickWorktreeProbeCmd(false))
+	}
 	return tea.Batch(leave, cmd)
 }
 

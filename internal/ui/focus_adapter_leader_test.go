@@ -106,3 +106,33 @@ func TestLeaderKeysSelectWithoutOpening(t *testing.T) {
 		}
 	}
 }
+
+// In the docked prompt bar the leader moves the bar to another agent and
+// keeps the draft; a key it has no use for is typed as usual.
+func TestLeaderSelectsAnAgentFromThePromptBar(t *testing.T) {
+	m := buildModel(t)
+	createSession(t, m, "alpha", t.TempDir(), "")
+	createSession(t, m, "beta", t.TempDir(), "")
+	m.selectSessionRow(t, "alpha")
+	m.openQuickMode()
+	if m.quick() == nil {
+		t.Fatalf("quick mode should activate, err = %q", m.errBar.text)
+	}
+	m.quick().Input.SetValue("draft")
+
+	m.handleKey(tea.KeyMsg{Type: tea.KeyCtrlB})
+	m.handleKey(digit('n'))
+	m.drainEffects(t)
+	if sess, ok := m.selected(); !ok || sess.Name != "beta" {
+		t.Fatalf("leader n from the bar selected %+v, want beta", sess.Name)
+	}
+	if m.quick() == nil || m.quick().Input.Value() != "draft" {
+		t.Fatal("the bar should stay open with its draft")
+	}
+
+	m.handleKey(tea.KeyMsg{Type: tea.KeyCtrlB})
+	m.handleKey(digit('z'))
+	if got := m.quick().Input.Value(); !strings.Contains(got, "z") {
+		t.Fatalf("a key the leader has no use for should reach the bar, value = %q", got)
+	}
+}
