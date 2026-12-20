@@ -281,6 +281,23 @@ func (m *Model) foregroundTakenSinceDetach() bool {
 	return false
 }
 
+// focusOpening is whether a session is on its way to focus, so a flick's
+// later notches wait for it rather than asking again.
+func (m *Model) focusOpening() bool {
+	lane := &m.effects.Main
+	if lane.Active != nil {
+		if _, ok := lane.Active.Request.(focusruntime.ProbeRequest); ok {
+			return true
+		}
+	}
+	for _, job := range lane.Pending {
+		if _, ok := job.Request.(focusruntime.ProbeRequest); ok {
+			return true
+		}
+	}
+	return false
+}
+
 // openReviewForReturn opens Review and remembers the session to come back to.
 func (m *Model) openReviewForReturn(sessionID string) tea.Cmd {
 	cmd := m.openDiff()

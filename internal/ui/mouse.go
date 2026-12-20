@@ -317,6 +317,11 @@ func (m *Model) listWheel(msg tea.MouseMsg, ctx uirail.MouseContext) (tea.Model,
 		return m, nil
 	}
 	if !m.quickPicking() {
+		if m.onContentColumn(msg.X, msg.Y) {
+			if model, cmd, ok := m.wheelOpensPreview(); ok {
+				return model, cmd
+			}
+		}
 		return m.applyRailDecision(m.rail.Mouse(msg, m.layout.displayedRail, ctx))
 	}
 	if arrow, ok := wheelArrow(msg); ok {
@@ -403,9 +408,30 @@ func (m *Model) onContentColumn(x, y int) bool {
 // focusFromPreview focuses the session under the cursor from a press on the
 // preview beside it. The press only focuses: it never reaches the agent.
 // A group, an archived session, the search field and the quick bar keep it.
-func (m *Model) focusFromPreview() (tea.Model, tea.Cmd) {
+// wheelOpensPreview opens the agent the preview shows, so scrolling over an
+// agent scrolls it without a click first. Opening takes a moment: the notch
+// that opens it is spent, and the ones after it scroll the focused pane. It
+// reports false where the preview has no agent to open, and the wheel then
+// scrolls the list as before.
+func (m *Model) wheelOpensPreview() (tea.Model, tea.Cmd, bool) {
+	if m.focusOpening() {
+		return m, nil, true
+	}
+	if !m.previewOpens() {
+		return m, nil, false
+	}
+	model, cmd := m.focusSelected()
+	return model, cmd, true
+}
+
+// previewOpens is whether a click on the preview would open its agent.
+func (m *Model) previewOpens() bool {
 	row, ok := m.selectedRow()
-	if !ok || row.isGroup || row.sess.Archived || m.rail.Busy() || m.quick() != nil {
+	return ok && !row.isGroup && !row.sess.Archived && !m.rail.Busy() && m.quick() == nil
+}
+
+func (m *Model) focusFromPreview() (tea.Model, tea.Cmd) {
+	if !m.previewOpens() {
 		return m, nil
 	}
 	return m.focusSelected()

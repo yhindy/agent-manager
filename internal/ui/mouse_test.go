@@ -2975,3 +2975,31 @@ func TestPreviewPressOnALinkOpensIt(t *testing.T) {
 		t.Fatalf("a press on a hidden-target label should focus, focused=%v opened=%q", m.focused(), opened)
 	}
 }
+
+// The wheel over an agent's preview opens that agent, so its history scrolls
+// without a click first. Over the list it still moves the selection.
+func TestWheelOverThePreviewOpensTheAgent(t *testing.T) {
+	t.Parallel()
+	m := buildModel(t)
+	createSession(t, m, "alpha", t.TempDir(), "")
+	createSession(t, m, "beta", t.TempDir(), "")
+	m.selectSessionRow(t, "alpha")
+	preparedView(m)
+	y0, _ := m.bodyYRange()
+	wheel := func(x int) {
+		updated, _ := m.handleMouse(tea.MouseMsg{X: x, Y: y0 + 1, Button: tea.MouseButtonWheelUp, Action: tea.MouseActionPress})
+		m = updated.(*Model)
+		m.drainEffects(t)
+	}
+	wheel(1)
+	if m.focused() {
+		t.Fatal("the wheel over the list opened an agent")
+	}
+	m.selectSessionRow(t, "alpha")
+	preparedView(m)
+	wheel(m.layout.width - 3)
+	sess, _ := m.selected()
+	if !m.focused() {
+		t.Fatalf("the wheel over %s's preview did not open it", sess.Name)
+	}
+}
