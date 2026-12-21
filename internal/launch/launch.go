@@ -246,6 +246,12 @@ func Environment(manager *hooks.Manager, toolName string, tool config.Tool, base
 		// A shared leader runs every session's shell under the environment of the session that started it.
 		baseCommand += " --no-leader"
 	}
+	if toolName == "antigravity" && baseCommand != "" {
+		// A trust prompt nobody is watching would hold a spawned session forever; failing to pre-trust only brings the prompt back.
+		if err := ensureAntigravityTrust(cwd); err != nil {
+			warning = "could not mark the directory trusted for agy, it may ask: " + err.Error()
+		}
+	}
 	if baseCommand == "" {
 		// Exporting into a shell launch replaces tmux's login shell with a
 		// non-login one, worth it only to carry a profile.
