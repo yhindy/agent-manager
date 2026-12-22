@@ -21,7 +21,7 @@ func (h geometryHost) Layout() uigeometry.Layout {
 		FullLayout:      h.m.prefs.fullLayout,
 		FullFocus:       h.m.fullFocus(),
 		HeaderRows:      h.m.headerRows(),
-		FooterRows:      func() int { return lipgloss.Height(h.m.viewFooter()) },
+		FooterRows:      func() int { return footerRows(h.m.viewFooter()) },
 		QuickFooterRows: h.quickFooterRows,
 		QuickBar:        h.m.quick() != nil,
 		Detail:          func(inner int) int { return lipgloss.Height(h.m.viewDetail(inner)) },

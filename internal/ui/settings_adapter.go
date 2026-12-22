@@ -388,6 +388,8 @@ func (m *Model) mirrorFlag(key string, on bool) {
 		m.prefs.hideHeader = on
 	case uisettings.HideStatsSetting:
 		m.prefs.hideStats = on
+	case uisettings.HideFooterSetting:
+		m.prefs.hideFooter = on
 	case uisettings.MouseSetting:
 		m.prefs.mouseDisabled = on
 	case uisettings.BackgroundSetting:

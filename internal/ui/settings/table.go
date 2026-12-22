@@ -110,6 +110,8 @@ var table = []Setting{
 		Flag: func(s *State) *bool { return &s.HideHeader }, True: "on", False: "off", TrueLabel: "hide", FalseLabel: "show"},
 	{Spec: Spec{Key: HideStatsSetting, Values: onOff, Default: "off", Row: "computer stats"}, Field: FieldStats,
 		Flag: func(s *State) *bool { return &s.HideStats }, True: "on", False: "off", TrueLabel: "hide", FalseLabel: "show"},
+	{Spec: Spec{Key: HideFooterSetting, Values: onOff, Default: "off", Row: "footer"}, Field: FieldFooter,
+		Flag: func(s *State) *bool { return &s.HideFooter }, True: "on", False: "off", TrueLabel: "hide", FalseLabel: "show"},
 	{Spec: Spec{Key: DiffLayoutSetting, Values: []string{"split", "unified"}, Default: "split", Row: "review layout"}, Field: FieldLayout,
 		Flag: func(s *State) *bool { return &s.LayoutSplit }, True: "split", False: "unified"},
 	{Spec: Spec{Key: ReviewScopeSetting, Values: ReviewScopes, Default: ReviewScopes[0], Row: "review scope"}, Field: FieldReviewScope},

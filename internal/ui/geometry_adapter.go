@@ -30,7 +30,7 @@ func (m *Model) listBodyHeight() int { return m.geometryLayout().BodyHeight() }
 
 func (m *Model) listBodyHeightForFooter(footer string) int {
 	layout := m.geometryLayout()
-	layout.FooterRows = func() int { return lipgloss.Height(footer) }
+	layout.FooterRows = func() int { return footerRows(footer) }
 	return layout.BodyHeight()
 }
 
@@ -266,4 +266,12 @@ func (m *Model) adoptPaneGeom(id string) {
 	m.layout.panes.Forget(id)
 	width, height := m.paneTargetSize()
 	m.queueGeometry(uigeometrypanes.Resize{Targets: []uigeometrypanes.PaneResize{{ID: id, Size: [2]int{width, height}}}})
+}
+
+// footerRows is the rows a painted footer takes; a hidden one takes none.
+func footerRows(footer string) int {
+	if footer == "" {
+		return 0
+	}
+	return lipgloss.Height(footer)
 }

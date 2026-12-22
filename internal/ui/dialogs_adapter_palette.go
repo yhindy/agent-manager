@@ -6,6 +6,8 @@ import (
 	"github.com/YoanWai/agent-manager/internal/keybind"
 	uidialogs "github.com/YoanWai/agent-manager/internal/ui/dialogs"
 	uiframe "github.com/YoanWai/agent-manager/internal/ui/frame"
+	uisettings "github.com/YoanWai/agent-manager/internal/ui/settings"
+	uipersist "github.com/YoanWai/agent-manager/internal/ui/settings/persist"
 	uitheme "github.com/YoanWai/agent-manager/internal/ui/theme"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
@@ -32,6 +34,7 @@ const (
 	paletteAgentPrefix  = "agent:"
 	paletteActionPrefix = "action:"
 	paletteNextWaiting  = "next-waiting"
+	paletteToggleFooter = "toggle-footer"
 )
 
 // paletteKey is whether key opens the palette now. In a focused session the
@@ -88,6 +91,11 @@ func (m *Model) paletteItems() []uidialogs.PaletteItem {
 		waiting.Key = leader + "w"
 	}
 	items = append(items, waiting)
+	footer := uidialogs.PaletteItem{ID: paletteToggleFooter, Title: "Hide footer"}
+	if m.prefs.hideFooter {
+		footer.Title = "Show footer"
+	}
+	items = append(items, footer)
 	for _, action := range m.services.listKeys.Actions() {
 		if paletteSkips[action.Name] {
 			continue
@@ -122,6 +130,8 @@ func (m *Model) runPaletteItem(item uidialogs.PaletteItem) tea.Cmd {
 		return m.jumpTo(strings.TrimPrefix(item.ID, paletteAgentPrefix))
 	case item.ID == paletteNextWaiting:
 		return m.jumpToWaiting()
+	case item.ID == paletteToggleFooter:
+		return m.toggleFooter()
 	case strings.HasPrefix(item.ID, paletteActionPrefix):
 		keys := m.services.listKeys.Binding(strings.TrimPrefix(item.ID, paletteActionPrefix)).Keys()
 		if len(keys) == 0 {
@@ -205,3 +215,20 @@ func (r paletteRoot) RunPaletteItem(item uidialogs.PaletteItem) tea.Cmd {
 }
 
 func (r paletteRoot) PaintPalette(p *uidialogs.Palette) string { return r.paintPalette(p) }
+
+// toggleFooter flips the footer's visibility and saves it like the settings
+// panel's footer row does, so the choice survives a restart.
+func (m *Model) toggleFooter() tea.Cmd {
+	value := "on"
+	if m.prefs.hideFooter {
+		value = "off"
+	}
+	s := &m.settings
+	s.Gen++
+	request := uipersist.SaveRequest{Values: []uisettings.Value{{Key: uisettings.HideFooterSetting, Value: value}}, Generation: s.Gen}
+	s.Cache.ApplyValues(request.Values)
+	m.mirrorPreference(uisettings.HideFooterSetting, value)
+	s.Pending++
+	m.enqueueEffect(request, 0, false)
+	return m.nextEffectCmd()
+}

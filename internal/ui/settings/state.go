@@ -26,6 +26,7 @@ const (
 	ListDensitySetting   = "list_density"
 	HideHeaderSetting    = "hide_header"
 	HideStatsSetting     = "hide_stats"
+	HideFooterSetting    = "hide_footer"
 	AgentIconsSetting    = "agent_icons"
 	// BackgroundSetting is what fills the backdrop's cells: "terminal"
 	// leaves the terminal's own colors, anything else paints the theme's.
@@ -72,6 +73,7 @@ const (
 	FieldSessionLayout
 	FieldHeader
 	FieldStats
+	FieldFooter
 	FieldLayout
 	FieldReviewScope
 	FieldFocusKey
@@ -115,6 +117,7 @@ type State struct {
 	FullLayout      bool
 	HideHeader      bool
 	HideStats       bool
+	HideFooter      bool
 	MouseDisabled   bool
 	WorktreeDefault bool
 	BaseFetch       bool

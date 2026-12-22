@@ -44,7 +44,7 @@ var saveOrder = func() []Setting {
 	named := []string{
 		DefaultToolSetting, ThemeSetting, ThemeAutoSetting, DiffLayoutSetting,
 		FocusKeySetting, ArrowStepSetting, ListDensitySetting, SessionLayoutSetting, HideHeaderSetting,
-		HideStatsSetting, BackgroundSetting, MouseSetting, WorktreeSetting, BaseFetchSetting,
+		HideStatsSetting, HideFooterSetting, BackgroundSetting, MouseSetting, WorktreeSetting, BaseFetchSetting,
 		CoordinationSetting, NotificationsSetting, NotifyFinishedSetting, EditorSetting, GlyphModeSetting,
 	}
 	ordered := make([]Setting, 0, len(table))

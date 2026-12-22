@@ -169,6 +169,9 @@ type preferences struct {
 	// read them every frame.
 	hideHeader bool
 	hideStats  bool
+	// hideFooter drops the key legend from the list and focused screens;
+	// a transient mode (quick prompt, rename, resize) still shows its keys.
+	hideFooter bool
 	// mouseDisabled mirrors the persisted mouse-reporting setting: true gives
 	// the rail and content column back to the terminal's own click-drag text
 	// selection. Read on every Update via syncMouseCapture. Named for its off

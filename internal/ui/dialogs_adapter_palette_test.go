@@ -75,3 +75,33 @@ func mustPalette(t *testing.T, m *Model) *uidialogs.PaletteSurface {
 	}
 	return palette
 }
+
+func TestThePaletteHidesAndShowsTheFooter(t *testing.T) {
+	m := shotModel()
+	shown := m.viewFooter()
+	if shown == "" {
+		t.Fatal("the footer is empty before hiding it")
+	}
+	bodyShown := m.listBodyHeightForFooter(shown)
+	m.handleKey(tea.KeyMsg{Type: tea.KeyCtrlK})
+	typeKeys(m, "hide footer")
+	if item, _ := mustPalette(t, m).Selected(); item.ID != paletteToggleFooter {
+		t.Fatalf("top match %q, want the footer toggle", item.ID)
+	}
+	m.handleKey(tea.KeyMsg{Type: tea.KeyEnter})
+	if !m.prefs.hideFooter || m.viewFooter() != "" {
+		t.Fatalf("hideFooter=%v footer=%q, want it hidden", m.prefs.hideFooter, m.viewFooter())
+	}
+	if got := m.settings.Cache.Value("hide_footer"); got != "on" {
+		t.Fatalf("hide_footer cached as %q, want on", got)
+	}
+	if got := m.listBodyHeightForFooter(""); got <= bodyShown {
+		t.Fatalf("body height %d with no footer, want more than %d", got, bodyShown)
+	}
+	m.handleKey(tea.KeyMsg{Type: tea.KeyCtrlK})
+	typeKeys(m, "show footer")
+	m.handleKey(tea.KeyMsg{Type: tea.KeyEnter})
+	if m.prefs.hideFooter || m.viewFooter() == "" {
+		t.Fatal("show footer did not bring the footer back")
+	}
+}
