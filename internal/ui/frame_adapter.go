@@ -7,6 +7,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/YoanWai/agent-manager/internal/keybind"
 	"github.com/YoanWai/agent-manager/internal/status"
@@ -109,6 +110,7 @@ func (m *Model) viewHeaderRows() []string {
 		Version: uitheme.SubtleStyle().Render(" " + displayVersion(m.release.Version)),
 		Scope:   m.headerScope(),
 		Agents:  m.headerAgents(),
+		Clock:   headerClock(time.Now()),
 		Rollup:  []string{m.viewStatusCounts(false), m.viewStatusCounts(true)},
 		Sep:     uitheme.SubtleStyle().Render("   "),
 		Width:   m.layout.width,
@@ -118,6 +120,25 @@ func (m *Model) viewHeaderRows() []string {
 		header.Tag = uitheme.SubtleStyle().Render("  ") + tag
 	}
 	return []string{header.Row()}
+}
+
+// worldClocks are the zones the header's clock shows, left to right.
+var worldClocks = []struct{ label, zone string }{
+	{"PT", "America/Los_Angeles"},
+}
+
+// headerClock reads each world clock as "PT 10:16 PM". A zone this machine
+// cannot load is left out rather than shown in the wrong time.
+func headerClock(now time.Time) string {
+	var parts []string
+	for _, clock := range worldClocks {
+		loc, err := time.LoadLocation(clock.zone)
+		if err != nil {
+			continue
+		}
+		parts = append(parts, uitheme.LabelStyle().Render(clock.label+" ")+uitheme.ValueStyle().Render(now.In(loc).Format("3:04 PM")))
+	}
+	return strings.Join(parts, uitheme.SubtleStyle().Render(" · "))
 }
 
 // displayVersion tags a release build's bare version the way release tags

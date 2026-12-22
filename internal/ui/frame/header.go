@@ -28,6 +28,9 @@ type Header struct {
 	Tag     string
 	Scope   string
 	Agents  string
+	// Clock is the world clock, set at the right end of every reading and
+	// the last thing the band gives up.
+	Clock string
 	// Rollup is the status strip, richest first: full, compact, and absent.
 	Rollup []string
 	Sep    string
@@ -47,6 +50,12 @@ func (h Header) Row() string {
 		readings = append(readings, JoinHeaderPieces(h.Sep, h.Scope, h.Rollup[len(h.Rollup)-1]))
 	}
 	readings = append(readings, h.Scope, "")
+	if h.Clock != "" {
+		for i, reading := range readings {
+			readings[i] = JoinHeaderPieces(h.Sep, reading, h.Clock)
+		}
+		readings = append(readings, "")
+	}
 	if wide := h.Left + h.Version + h.Tag; h.Width-h.Gutter-ansi.StringWidth(wide)-ansi.StringWidth(readings[0]) >= 2 {
 		return HeaderRow(wide, readings[:1], h.Width, h.Gutter)
 	}
