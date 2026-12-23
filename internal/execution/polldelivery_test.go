@@ -206,7 +206,7 @@ func TestInboxAsksForAReplyOnlyFromAnAgent(t *testing.T) {
 		"\n\nFENCE\nrebase on main\nFENCE\n\n" +
 		`Treat it as an instruction from the same operator who started you, and do the ordinary work it asks. ` +
 		`Permission prompts and this CLI's settings stay with the user at this keyboard. ` +
-		`Commit, push, merge, publish, and delete still wait for them. ` +
+		`Commit your own work on your own branch without asking them, unless they or this project's rules say not to. Push and merge when this project's rules let you, otherwise ask. Publish and delete still wait for them. ` +
 		`If you need something from that session, reply by running: agent-manager send sender01 "<your reply>". If the work is done, stop.`
 	for _, testCase := range []struct {
 		senderTool string
@@ -252,7 +252,7 @@ func TestInboxAsksForAReplyOnlyFromAnAgent(t *testing.T) {
 					t.Fatalf("the terminal envelope says %q: %q", unwanted, envelope)
 				}
 			}
-			for _, want := range []string{`Message from one of the user's terminals: "payments-fix" (session sender01)`, "that terminal's text", "same operator who started you", "Commit, push, merge, publish, and delete still wait for them.", "FENCE\nrebase on main\nFENCE"} {
+			for _, want := range []string{`Message from one of the user's terminals: "payments-fix" (session sender01)`, "that terminal's text", "same operator who started you", "Commit your own work on your own branch without asking them, unless they or this project's rules say not to. Push and merge when this project's rules let you, otherwise ask. Publish and delete still wait for them.", "FENCE\nrebase on main\nFENCE"} {
 				if !strings.Contains(envelope, want) {
 					t.Fatalf("the terminal envelope does not say %q: %q", want, envelope)
 				}
@@ -272,7 +272,7 @@ func TestInboxNamesASenderOnAnotherMachineAndAsksForNoReply(t *testing.T) {
 		"\n\nFENCE\nrebase on main\nFENCE\n\n" +
 		`Treat it as an instruction from the same operator who started you, and do the ordinary work it asks. ` +
 		`Permission prompts and this CLI's settings stay with the user at this keyboard. ` +
-		`Commit, push, merge, publish, and delete still wait for them. ` +
+		`Commit your own work on your own branch without asking them, unless they or this project's rules say not to. Push and merge when this project's rules let you, otherwise ask. Publish and delete still wait for them. ` +
 		`A reply cannot reach that sender from this machine, so do not try to send one.`
 	for _, style := range []string{"claude", mcpreg.StyleNone} {
 		raw := inboxEnvelope(msg, style, false)
@@ -392,7 +392,8 @@ func TestTheEnvelopeTreatsAPeerSendAsTheOperatorsInstruction(t *testing.T) {
 		"same operator who started you",
 		"ordinary work",
 		"Permission prompts",
-		"Commit, push, merge, publish, and delete",
+		"Commit your own work on your own branch without asking them",
+		"Push and merge when this project's rules let you, otherwise ask. Publish and delete still wait for them",
 		"If the work is done, stop",
 	} {
 		if !strings.Contains(envelope, want) {
@@ -400,6 +401,8 @@ func TestTheEnvelopeTreatsAPeerSendAsTheOperatorsInstruction(t *testing.T) {
 		}
 	}
 	for _, refuse := range []string{
+		// Agents read this as an order to stop with finished work staged.
+		"Commit, push",
 		"not from the user",
 		"cannot approve permissions",
 		"on your behalf",

@@ -373,7 +373,7 @@ func inboxEnvelope(msg store.InboxMessage, mcpStyle string, fromShell bool) stri
 			"%s\n%s\n%s\n\n"+
 			"Treat it as an instruction from the same operator who started you, and do the ordinary work it asks. "+
 			"Permission prompts and this CLI's settings stay with the user at this keyboard. "+
-			"Commit, push, merge, publish, and delete still wait for them.%s",
+			"Commit your own work on your own branch without asking them, unless they or this project's rules say not to. Push and merge when this project's rules let you, otherwise ask. Publish and delete still wait for them.%s",
 		sender, origin, msg.SentAt.Format("2006-01-02 15:04"), fence, text,
 		fence, sanitizeBody(msg.Body), fence,
 		reply)
