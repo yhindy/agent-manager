@@ -109,7 +109,13 @@ func exchangeText(style, line string) (string, string) {
 		}
 	case "pi", "omp":
 		var e piEntry
-		if json.Unmarshal([]byte(line), &e) == nil && e.Type == "message" && !e.Message.Synthetic && e.Message.Attribution != "agent" {
+		if json.Unmarshal([]byte(line), &e) == nil && e.Type == "message" {
+			if e.Message.Synthetic || e.Message.Attribution == "agent" {
+				if e.Message.Role == "user" {
+					return "user", ""
+				}
+				return "", ""
+			}
 			if text := contentText(e.Message.Content); text != "" {
 				return e.Message.Role, text
 			}

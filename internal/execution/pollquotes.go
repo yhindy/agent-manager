@@ -24,6 +24,9 @@ func paneBooted(pane string) bool {
 }
 
 func isManagerEcho(line string) bool {
+	if store.IsAgentDelivery(line) {
+		return true
+	}
 	for _, opening := range managerEchoOpenings {
 		if strings.HasPrefix(line, opening) {
 			return true

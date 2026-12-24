@@ -55,7 +55,10 @@ func (e RequestsEffect) Run(s Services) (uieffects.Result, error) {
 
 func cleanRequest(raw string) string {
 	text := strings.TrimSpace(launch.DeliveredPrompt(strings.TrimSpace(raw)))
-	for _, pre := range []string{"[agent-manager]", "<task-notification>", "<teammate-message", "<local-command-", "<command-name>", "<system-reminder>", "<turn_aborted>", "[Request interrupted by user", "This session is being continued from a previous conversation"} {
+	if store.IsAgentDelivery(text) {
+		return ""
+	}
+	for _, pre := range []string{"<subagent_notification", "<task-notification>", "<teammate-message", "<local-command-", "<command-name>", "<system-reminder>", "<turn_aborted>", "[Request interrupted by user", "This session is being continued from a previous conversation"} {
 		if strings.HasPrefix(text, pre) {
 			return ""
 		}
@@ -74,6 +77,9 @@ func mergeRequests(saved []store.HumanRequest, turns []agentsession.Exchange) []
 	}
 	var rows, closed []RequestRow
 	for _, r := range saved {
+		if store.IsAgentDelivery(r.Prompt) {
+			continue
+		}
 		row := RequestRow{HumanRequest: r}
 		key := norm(r.Prompt)
 		if ids := matches[key]; len(ids) > 0 {

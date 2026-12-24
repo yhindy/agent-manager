@@ -11,9 +11,21 @@ type HumanRequest struct {
 	Handled bool
 }
 
+// IsAgentDelivery recognizes the manager envelope even when the CLI
+// prepends a notice. Requiring the fence as well as the embedded header
+// keeps a human question about the header itself visible.
+func IsAgentDelivery(text string) bool {
+	text = strings.TrimSpace(text)
+	if strings.HasPrefix(text, "[agent-manager]") || strings.HasPrefix(text, "----CROSS-SESSION-MESSAGE-") {
+		return true
+	}
+	return strings.Contains(text, "----CROSS-SESSION-MESSAGE-") &&
+		(strings.Contains(text, "[agent-manager] Message from ") || strings.Count(text, "----CROSS-SESSION-MESSAGE-") >= 2)
+}
+
 func addHumanRequest(tx *sql.Tx, id, prompt string) error {
 	prompt = strings.TrimSpace(prompt)
-	if prompt == "" || strings.HasPrefix(prompt, "/") && !strings.ContainsAny(prompt, " \n") {
+	if prompt == "" || IsAgentDelivery(prompt) || strings.HasPrefix(prompt, "/") && !strings.ContainsAny(prompt, " \n") {
 		return nil
 	}
 	_, err := tx.Exec(`INSERT INTO human_requests(session_id,prompt) VALUES(?,?)`, id, prompt)
