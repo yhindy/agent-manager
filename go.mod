@@ -25,6 +25,7 @@ require (
 	github.com/sigstore/sigstore v1.11.3
 	github.com/sigstore/sigstore-go v1.4.0
 	github.com/theupdateframework/go-tuf/v2 v2.4.2
+	github.com/yuin/goldmark v1.8.8
 	golang.design/x/clipboard v0.11.0
 	golang.org/x/image v0.48.0
 	golang.org/x/sync v0.25.0

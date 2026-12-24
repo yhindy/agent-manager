@@ -25,7 +25,8 @@ import (
 )
 
 type workspace struct {
-	sessions []store.Session
+	requestPreviews map[string]string
+	sessions        []store.Session
 	// tmuxSocket is the server the last poll read panes from; rows stamped
 	// with another server belong to a manager running against it, and rows
 	// stamped by none belong to whichever manager holds the store.

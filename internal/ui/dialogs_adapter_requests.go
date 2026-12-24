@@ -21,7 +21,9 @@ func (m *Model) openRequests() tea.Cmd {
 	}
 	m.clearErr()
 	m.gens.dialog++
-	s := &uidialogs.RequestsSurface{SessionID: sess.ID, Gen: m.gens.dialog, Busy: true, Paint: m.paintRequests}
+	var cache requestDetail
+	s := &uidialogs.RequestsSurface{SessionID: sess.ID, Gen: m.gens.dialog, Busy: true}
+	s.Paint = func(view *uidialogs.RequestsSurface) string { return m.paintRequests(view, &cache) }
 	s.Run = func(row uidialogs.RequestRow) tea.Cmd {
 		return m.runRequests(uiapply.RequestsEffect{SessionID: s.SessionID, Created: sess.CreatedAt, Gen: s.Gen, Toggle: store.HumanRequest{ID: row.ID, Prompt: row.Prompt, Handled: row.Handled}})
 	}
@@ -60,7 +62,28 @@ func (m *Model) applyRequests(e uiapply.RequestsEffect, rows []uiapply.RequestRo
 	}
 }
 
-func (m *Model) paintRequests(s *uidialogs.RequestsSurface) string {
+// A poll or a caret blink repaints the card. Parse only when its content,
+// theme or width changes, and release the detail when the card closes.
+type requestDetail struct {
+	row     uidialogs.RequestRow
+	palette theme.Theme
+	width   int
+	lines   []string
+}
+
+func (m *Model) requestSummary(raw string) string {
+	if v, ok := m.workspace.requestPreviews[raw]; ok {
+		return v
+	}
+	if m.workspace.requestPreviews == nil || len(m.workspace.requestPreviews) >= 256 {
+		m.workspace.requestPreviews = make(map[string]string)
+	}
+	value := uidialogs.RequestSummary(raw)
+	m.workspace.requestPreviews[raw] = value
+	return value
+}
+
+func (m *Model) paintRequests(s *uidialogs.RequestsSurface, cache *requestDetail) string {
 	sess, _ := m.sessionByID(s.SessionID)
 	width := max(24, min(96, m.layout.width-4))
 	inner := uidialogs.CardInnerWidth(width)
@@ -102,7 +125,7 @@ func (m *Model) paintRequests(s *uidialogs.RequestsSurface) string {
 			mark = m.glyphs().SelectionGlyph + " "
 			text = theme.ValueStyle().Bold(true)
 		}
-		prompt := strings.Join(strings.Fields(presentation.EscapeControlsInline(r.Prompt)), " ")
+		prompt := m.requestSummary(r.Prompt)
 		lines = append(lines, style.Render(fmt.Sprintf("%s%-8s", mark, state))+text.Render(ansi.Truncate(prompt, max(1, inner-10), "…")))
 	}
 	r := s.Rows[s.Cursor]
@@ -110,8 +133,15 @@ func (m *Model) paintRequests(s *uidialogs.RequestsSurface) string {
 	if reply == "" {
 		reply = "No matching reply captured."
 	}
-	body := "You   " + presentation.EscapeControls(r.Prompt) + "\n\nReply   " + presentation.EscapeControls(reply)
-	detail := strings.Split(ansi.Wrap(body, inner, ""), "\n")
+	if cache.row != r || cache.palette != theme.Current() || cache.width != inner {
+		styles := uidialogs.MarkdownStyles{
+			Body: theme.ValueStyle(), Heading: theme.SectionStyle(), Muted: theme.MutedStyle(),
+			Code: theme.ValueStyle().Foreground(theme.ColorAccent2()),
+			Link: theme.ValueStyle().Foreground(theme.ColorAccent()).Underline(true),
+		}
+		*cache = requestDetail{row: r, palette: theme.Current(), width: inner, lines: styles.Exchange(r.Prompt, reply, inner)}
+	}
+	detail := cache.lines
 	pageSize := max(1, room-len(lines)-1)
 	s.Pages = (len(detail) + pageSize - 1) / pageSize
 	s.Page = min(s.Page, s.Pages-1)
@@ -122,7 +152,7 @@ func (m *Model) paintRequests(s *uidialogs.RequestsSurface) string {
 	lines = append(lines, theme.SubtleStyle().Render(trim(strings.Repeat("─", max(0, inner-len(label)))+label)))
 	start := s.Page * pageSize
 	for _, line := range detail[start:min(len(detail), start+pageSize)] {
-		lines = append(lines, theme.ValueStyle().Render(line))
+		lines = append(lines, line)
 	}
 	return m.CardSized(width, title, strings.Join(lines, "\n"), hints)
 }

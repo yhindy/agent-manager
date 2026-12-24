@@ -369,7 +369,7 @@ func (m *Model) viewDetail(width int) string {
 		factRow("group", uipreview.PlainValue(group), started, width) + "\n" +
 		factRow("dir", dir, usage, width)
 	if sess.OpenRequests > 0 {
-		text := strings.Join(strings.Fields(presentation.EscapeControlsInline(sess.OpenPrompt)), " ")
+		text := m.requestSummary(sess.OpenPrompt)
 		hint := fmt.Sprintf("%d open", sess.OpenRequests)
 		detail += "\n" + factRow("you", uipreview.TrimmedValue(uitheme.KeyStyle().Render(text)), uitheme.MutedStyle().Render(hint), width)
 	}

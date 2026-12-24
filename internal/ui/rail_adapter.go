@@ -72,7 +72,7 @@ func (m *Model) railSnapshot() uirail.Snapshot {
 			prompt = launch.DeliveredPrompt(session.LaunchPrompt)
 		}
 		if session.OpenRequests > 0 {
-			prompt = presentation.EscapeControlsInline(session.OpenPrompt)
+			prompt = m.requestSummary(session.OpenPrompt)
 		}
 		snapshot.Sessions = append(snapshot.Sessions, uirail.Session{
 			ID:             session.ID,

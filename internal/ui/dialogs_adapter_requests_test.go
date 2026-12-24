@@ -76,3 +76,24 @@ func TestRequestsFromFocusedSession(t *testing.T) {
 		t.Fatal("lost focused agent")
 	}
 }
+
+func TestRequestsMarkdownFrame(t *testing.T) {
+	m := shotModel()
+	m.layout.width, m.layout.height = 83, 22
+	var cache requestDetail
+	row := uidialogs.RequestRow{Prompt: "**Check** `latency`", Reply: "## Status\n\n- **Ready**\n\n" + strings.Repeat("Another line\n", 25) + "\nLast line"}
+	s := &uidialogs.RequestsSurface{SessionID: "auth-refresh", Rows: []uidialogs.RequestRow{row}}
+	view := ansi.Strip(m.paintRequests(s, &cache))
+	if strings.Contains(view, "**") || strings.Contains(view, "`latency`") || strings.Contains(view, "##") || !strings.Contains(view, "Check latency") || !strings.Contains(view, "Ready") || s.Pages < 2 {
+		t.Fatal(view)
+	}
+	s.Page = s.Pages - 1
+	if last := ansi.Strip(m.paintRequests(s, &cache)); !strings.Contains(last, "Last line") {
+		t.Fatal(last)
+	}
+	m.layout.width = 54
+	s.Page = 0
+	if next := ansi.Strip(m.paintRequests(s, &cache)); !strings.Contains(next, "Check latency") || cache.width >= 54 {
+		t.Fatal(next)
+	}
+}

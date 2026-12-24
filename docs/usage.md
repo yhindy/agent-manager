@@ -100,6 +100,8 @@ The "sessions layout" row in Settings (`s`) hands the session list the whole ter
 
 **Your requests.** Select a local agent and press `p`, or press the leader (by default `ctrl+b`) then `u` while focused. You can also right-click a running agent and pick **Your requests**. The count beside a session tells you how many prompts are open. The header keeps the newest one visible when the terminal scrolls.
 
+The panel formats headings, emphasis, lists, tables and links. Code stays literal. A forwarded Agent Manager message ends the preceding exchange, so the reply to the other agent stays out of your answer.
+
 The list starts with open prompts. Use the arrows or click a row to read it. Left and right page through long text. Enter marks an open prompt handled, reopens a handled prompt, or starts tracking a history entry. Press `r` to reload replies and Esc to return. A finished turn never closes anything automatically.
 
 The manager keeps a local record of launch prompts, quick sends and focused submissions it can recognize. Each submission counts once, even if it asks several things. Agent inbox messages use a separate path. Deleting the session deletes its request list. Direct tmux input can bypass capture. For Codex, Claude Code, Pi and Oh My Pi, opening the list also looks for recent exchanges in the current local conversation file (up to 100 prompts in the last 8 MiB). Replies are matched by prompt text, newest first. Missing or changed text can leave a prompt without a reply. History stays untracked until you select it and press Enter.
