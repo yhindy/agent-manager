@@ -61,6 +61,7 @@ func listHelpRows(list keybind.Table, arrowStep, arrowAttach bool, glyphs Glyphs
 	h.action("new terminal tab: a shell under the selected agent, or in the group", keybind.Terminal)
 	h.action("new group (name, parent, default path, worktree)", keybind.NewGroup)
 	h.action("new SSH connection: another machine's sessions in this list", keybind.NewConnection)
+	h.action("your requests and replies", keybind.Requests)
 	h.action("command palette: any action, or any agent by name", keybind.Palette)
 	h.action("search the list by name", keybind.Search)
 	h.action("filter to what needs attention (waiting, finished, errored)", keybind.Filter)
@@ -291,6 +292,7 @@ func sessionHelpRows(keys keybind.Table, arrowStep, attachedBack bool, mouseRows
 		rows = append(rows,
 			[2]string{label + " 1-9", "open the agent with that number in the list"},
 			[2]string{label + " w", "the next agent waiting on you; repeat to cycle"},
+			[2]string{label + " u", "your requests and replies"},
 			[2]string{label + " " + label, "send " + label + " to the agent"},
 		)
 	}

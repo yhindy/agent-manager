@@ -29,6 +29,7 @@ type FactsSession struct {
 	Branch   string
 	Started  string
 	Queued   int
+	Request  string
 	// CPU and RAM are the session's process readings, empty when the poller
 	// has none for it.
 	CPU, RAM string
@@ -63,6 +64,12 @@ func FactsLine(width int, sess FactsSession, h FactsHost) string {
 	facts = append(facts, Fact{Text: uitheme.LabelStyle().Render("started ") + uitheme.ValueStyle().Render(sess.Started), Spare: 4})
 	if sess.Queued > 0 {
 		facts = append(facts, Fact{Text: uitheme.ValueStyle().Render(fmt.Sprintf("%d queued", sess.Queued)), Spare: 0})
+	}
+	if sess.Request != "" {
+		room := width - ansi.StringWidth(left) - FactsGap
+		if room > 10 {
+			return uiframe.RowColumns(left, uitheme.KeyStyle().Render(ansi.Truncate("You  "+sess.Request, room, "…")), width)
+		}
 	}
 	right := FitFacts(facts, sep, width-ansi.StringWidth(left)-FactsGap)
 	if ansi.StringWidth(left) > width {

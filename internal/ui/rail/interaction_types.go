@@ -87,6 +87,7 @@ const (
 	Restore
 	Delete
 	Prompt
+	Requests
 	CopyReply
 	OpenSettings
 	Resize

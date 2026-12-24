@@ -365,9 +365,15 @@ func (m *Model) viewDetail(width int) string {
 	dir := func(room int) string {
 		return uitheme.MutedStyle().Render(presentation.TruncateTail(m.sessionDir(sess), room))
 	}
-	return uipreview.FitColumns(heads, []string{state}, width) + "\n" +
+	detail := uipreview.FitColumns(heads, []string{state}, width) + "\n" +
 		factRow("group", uipreview.PlainValue(group), started, width) + "\n" +
 		factRow("dir", dir, usage, width)
+	if sess.OpenRequests > 0 {
+		text := strings.Join(strings.Fields(presentation.EscapeControlsInline(sess.OpenPrompt)), " ")
+		hint := fmt.Sprintf("%d open", sess.OpenRequests)
+		detail += "\n" + factRow("you", uipreview.TrimmedValue(uitheme.KeyStyle().Render(text)), uitheme.MutedStyle().Render(hint), width)
+	}
+	return detail
 }
 
 // viewGroupDetail heads the content column for a group: its name, how many

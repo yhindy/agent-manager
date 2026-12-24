@@ -201,3 +201,16 @@ func TestHeldDraftForAGoneSessionIsDropped(t *testing.T) {
 		t.Fatalf("a gone session's draft stayed held: %v", s.Pending)
 	}
 }
+
+func TestHeldDraftsPreserveFollowUpsBeforePoll(t *testing.T) {
+	s := New(nil, nil)
+	now := time.Now()
+	for _, text := range []string{"first", "second"} {
+		s.Hold(TypedPrompt{ID: "a", Text: text, At: now})
+	}
+	var got []string
+	s.Commit([]store.Session{{ID: "a", Status: status.Working}}, now, func(_ store.Session, text string) { got = append(got, text) })
+	if len(got) != 2 || got[0] != "first" || got[1] != "second" {
+		t.Fatal(got)
+	}
+}

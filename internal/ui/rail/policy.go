@@ -242,6 +242,8 @@ func (m *Model) action(action string, ctx KeyContext) Decision {
 		return m.intent(Restore)
 	case keybind.Delete:
 		return m.intent(Delete)
+	case keybind.Requests:
+		return m.intent(Requests)
 	case keybind.Prompt:
 		return m.intent(Prompt)
 	case keybind.CopyReply:

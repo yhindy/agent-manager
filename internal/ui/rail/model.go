@@ -33,6 +33,7 @@ type Session struct {
 	ParentID       string
 	Prompt         string
 	PaneLine       string
+	OpenRequests   int
 	PanePrompt     string
 	Queued         int
 	IsShell        bool

@@ -127,6 +127,8 @@ func (r renderer) menuGlyph(item menuItem) string {
 		binding = keybind.Restore
 	case Delete:
 		binding = keybind.Delete
+	case Requests:
+		binding = keybind.Requests
 	case Prompt:
 		binding = keybind.Prompt
 	case CopyMenu:

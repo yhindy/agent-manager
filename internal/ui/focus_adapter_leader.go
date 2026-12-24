@@ -12,7 +12,7 @@ import (
 )
 
 // leaderHint is the status bar while the leader waits for its second key.
-const leaderHint = "leader: 1-9 selects that agent · w the next one waiting on you · n/p next/previous · k the command palette · again sends the key"
+const leaderHint = "leader: 1-9 selects that agent · w the next one waiting on you · n/p next/previous · u your requests · k the command palette · again sends the key"
 
 // leaderKey runs the leader and the key after it, on the list and in a
 // focused session alike: 1-9 selects that agent, w the next agent waiting on
@@ -58,6 +58,8 @@ func (m *Model) leaderKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 		return m.stepAgent(1), true
 	case name == "p":
 		return m.stepAgent(-1), true
+	case name == "u" && !m.quickBarOnTop():
+		return m.openRequests(), true
 	case name == "k":
 		return m.openPalette(), true
 	case m.focused():

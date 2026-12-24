@@ -478,6 +478,9 @@ func (r renderer) renderSession(row treeRow, selected bool, width int, pad, guid
 	if session.Queued > 0 {
 		badges = " " + r.palette.inbox(r.glyphs(), session.Queued)
 	}
+	if session.OpenRequests > 0 {
+		badges += " " + r.palette.inboxBadge.Render(fmt.Sprintf("%d open", session.OpenRequests))
+	}
 	if session.AfterTurn != "" {
 		badges += " " + r.palette.inboxBadge.Render(session.AfterTurnGlyph)
 	}
@@ -540,7 +543,7 @@ func (r renderer) compactRow(session Session, head, meta string, selected bool, 
 }
 
 func (r renderer) compactCell(session Session, quiet lipgloss.Style, room int) string {
-	if session.PaneLine != "" || session.Status == "working" || session.Status == "starting" {
+	if session.OpenRequests == 0 && (session.PaneLine != "" || session.Status == "working" || session.Status == "starting") {
 		return r.replyCell(session, quiet, room)
 	}
 	if prompt := oneLine(session.Prompt); prompt != "" {

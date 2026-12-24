@@ -139,6 +139,7 @@ func (m Model) rowMenuItems(row treeRow) []menuItem {
 		agent = []menuItem{
 			{label: "Quick prompt mode", action: Prompt},
 			copyEntry[0],
+			{label: "Your requests", action: Requests},
 			{label: "Review changes", action: OpenReview},
 			{label: "Fork", action: Fork},
 			{label: "New terminal", action: NewTerminal},
@@ -319,6 +320,8 @@ func actionKind(action string) ActionKind {
 		return Restore
 	case keybind.Delete:
 		return Delete
+	case keybind.Requests:
+		return Requests
 	case keybind.Prompt:
 		return Prompt
 	case keybind.CopyReply:

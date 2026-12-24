@@ -279,6 +279,7 @@ const (
 	Messages    = "messages"
 	Help        = "help"
 	Leader      = "leader"
+	Requests    = "requests"
 	Palette     = "palette"
 )
 
@@ -329,6 +330,7 @@ var listActions = []Action{
 	{CancelEnd, "cancel the archive or kill a session asked for once its turn ends", keys("c")},
 	{Restore, "restore the session or group", keys("u")},
 	{Delete, "delete the session or group", keys("d")},
+	{Requests, "your requests and replies", keys("p")},
 	{Palette, "command palette: any action or agent by name", keys("ctrl+k", "f13")},
 	{Search, "search the list", keys("/")},
 	{Filter, "filter to what needs attention", keys("w")},

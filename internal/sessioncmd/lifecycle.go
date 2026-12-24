@@ -203,6 +203,12 @@ func (l *Lifecycle) Spawn(request SpawnRequest) (LaunchResult, error) {
 	sess.AgentSessionID = request.Plan.AgentSessionID
 	sess.PendingInputs = request.Plan.PendingInputs
 	sess.LaunchPrompt = request.Plan.LaunchPrompt
+	if sess.SpawnedBy == "" && !request.Tool.Shell {
+		sess.OpenPrompt = launch.DeliveredPrompt(sess.LaunchPrompt)
+		if sess.OpenPrompt == "" && len(sess.PendingInputs) > 0 {
+			sess.OpenPrompt = launch.DeliveredPrompt(sess.PendingInputs[0])
+		}
+	}
 	return l.Launch(LaunchRequest{
 		Session:          sess,
 		Tool:             request.Tool,

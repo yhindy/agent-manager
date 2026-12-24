@@ -86,7 +86,7 @@ type Root interface {
 type State struct {
 	store   *store.Store
 	tmux    *tmux.Driver
-	Pending map[string]TypedPrompt
+	Pending map[string][]TypedPrompt
 }
 
 func New(st *store.Store, driver *tmux.Driver) State {
@@ -140,13 +140,12 @@ func (s *State) Capture(sess store.Session, gen uint64) tea.Cmd {
 	}
 }
 
-// Hold keeps cand as its session's candidate, replacing only an earlier one
-// for the same session.
+// Several submissions may land before the next working-state poll.
 func (s *State) Hold(cand TypedPrompt) {
 	if s.Pending == nil {
-		s.Pending = make(map[string]TypedPrompt)
+		s.Pending = make(map[string][]TypedPrompt)
 	}
-	s.Pending[cand.ID] = cand
+	s.Pending[cand.ID] = append(s.Pending[cand.ID], cand)
 }
 
 // Commit records each stashed draft as its session's last prompt once that
@@ -154,21 +153,22 @@ func (s *State) Hold(cand TypedPrompt) {
 // never turns the session working while its draft is fresh, so that
 // candidate just expires.
 func (s *State) Commit(sessions []store.Session, now time.Time, record func(store.Session, string)) {
-	for id, cand := range s.Pending {
-		if now.Sub(cand.At) > TypedPromptGrace {
-			delete(s.Pending, id)
-			continue
-		}
+	for id, candidates := range s.Pending {
+		delete(s.Pending, id)
 		i := indexSession(sessions, id)
 		if i < 0 {
-			delete(s.Pending, id)
 			continue
 		}
-		if sessions[i].Status != status.Working {
-			continue
+		for _, cand := range candidates {
+			if now.Sub(cand.At) > TypedPromptGrace {
+				continue
+			}
+			if sessions[i].Status == status.Working {
+				record(cand.Session, cand.Text)
+			} else {
+				s.Hold(cand)
+			}
 		}
-		record(cand.Session, cand.Text)
-		delete(s.Pending, id)
 	}
 }
 

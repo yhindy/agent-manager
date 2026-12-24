@@ -124,6 +124,9 @@ func (m Model) RowLegend(ctx LegendContext) Legend {
 	if session.AfterTurn != "" {
 		pairs = append(pairs, [2]string{k(keybind.CancelEnd), "cancel " + session.AfterTurn})
 	}
+	if !session.IsShell && !ctx.Row.Remote() {
+		pairs = append(pairs, [2]string{k(keybind.Requests), "your requests"})
+	}
 	pairs = append(pairs, conversation...)
 	// o sits outside the conversation keys: a shell's directory is worth
 	// opening as much as an agent's.

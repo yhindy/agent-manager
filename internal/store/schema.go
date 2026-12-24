@@ -165,6 +165,15 @@ CREATE TABLE IF NOT EXISTS settings (
 		`ALTER TABLE session_inbox ADD COLUMN unsubmitted_at INTEGER NOT NULL DEFAULT 0`,
 		`ALTER TABLE file_reservations ADD COLUMN glob TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE session_inbox ADD COLUMN submitted_at INTEGER NOT NULL DEFAULT 0`,
+		`CREATE TABLE IF NOT EXISTS human_requests (
+           id INTEGER PRIMARY KEY AUTOINCREMENT,
+           session_id TEXT NOT NULL,
+           prompt TEXT NOT NULL,
+           handled INTEGER NOT NULL DEFAULT 0
+        )`,
+		`CREATE INDEX IF NOT EXISTS requests_open ON human_requests(session_id, handled, id)`,
+		`CREATE TRIGGER IF NOT EXISTS delete_human_requests AFTER DELETE ON sessions
+           BEGIN DELETE FROM human_requests WHERE session_id=OLD.id; END`,
 	}
 	for _, migration := range migrations {
 		if _, err := s.db.Exec(migration); err != nil {

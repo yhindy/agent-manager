@@ -71,6 +71,9 @@ func (m *Model) railSnapshot() uirail.Snapshot {
 		if prompt == "" {
 			prompt = launch.DeliveredPrompt(session.LaunchPrompt)
 		}
+		if session.OpenRequests > 0 {
+			prompt = presentation.EscapeControlsInline(session.OpenPrompt)
+		}
 		snapshot.Sessions = append(snapshot.Sessions, uirail.Session{
 			ID:             session.ID,
 			Name:           session.Name,
@@ -88,6 +91,7 @@ func (m *Model) railSnapshot() uirail.Snapshot {
 			Branch:         session.WorktreeBranch,
 			ParentID:       session.ParentID,
 			Prompt:         prompt,
+			OpenRequests:   session.OpenRequests,
 			PaneLine:       m.workspace.paneLines[session.ID],
 			PanePrompt:     m.workspace.panePrompts[session.ID],
 			Queued:         m.workspace.queuedMessages[session.ID],
@@ -540,6 +544,8 @@ func (m *Model) runRailIntent(intent uirail.Intent) (tea.Model, tea.Cmd) {
 		return m.restoreSelected()
 	case uirail.Delete:
 		m.prepareDelete()
+	case uirail.Requests:
+		return m, m.openRequests()
 	case uirail.Prompt:
 		return m, m.openQuickMode()
 	case uirail.CopyReply:

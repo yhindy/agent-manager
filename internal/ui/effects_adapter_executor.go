@@ -129,6 +129,9 @@ func (m *Model) applyEffect(job *uieffects.Job, result uieffects.Result, err err
 		return m.applyConnectionSave(request, as[[]store.Connection](result), err)
 	case uilink.Call:
 		return m.applyRemoteCall(request, as[uilink.Result](result), err)
+	case uiapply.RequestsEffect:
+		m.applyRequests(request, as[[]uiapply.RequestRow](result), err)
+		return nil
 	case uiapply.ForkEffect:
 		return m.applyFork(request, as[uiapply.ForkOutcome](result), err)
 	case uiapply.RenameEffect:

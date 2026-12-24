@@ -62,6 +62,9 @@ type Session struct {
 	// a queued message from another agent. The full screen row wears it,
 	// falling back to LaunchPrompt for sessions nothing was sent to since.
 	LastPrompt string
+	// ListSessions projects the latest outstanding request alongside its count.
+	OpenRequests int
+	OpenPrompt   string
 	// TmuxSocket is the tmux server the session's pane runs on. A manager
 	// only derives status for the sessions on its own server: a pane it
 	// cannot see belongs to another manager, not to a dead agent.
@@ -169,6 +172,11 @@ func (s *Store) createSession(sess Session, anchorID string, requireActive bool)
 	if err != nil {
 		return err
 	}
+	if sess.SpawnedBy == "" && sess.OpenPrompt != "" {
+		if err := addHumanRequest(tx, sess.ID, sess.OpenPrompt); err != nil {
+			return err
+		}
+	}
 	if sess.Group != "" {
 		if _, err := tx.Exec(
 			`INSERT INTO groups (name, sort_order)
@@ -181,8 +189,10 @@ func (s *Store) createSession(sess Session, anchorID string, requireActive bool)
 }
 
 func (s *Store) ListSessions(includeArchived bool) ([]Session, error) {
-	query := `SELECT id, name, tool, cwd, group_name, status, archived, acked, created_at, last_status_at, agent_session_id, worktree_repo, worktree_branch, agent_launched_at, retired_agent_session_id, relaunch_snapshot, pending_inputs, pending_claimed, parent_id, launch_prompt, last_prompt, tmux_socket, model_provider, model, effort, profile, after_turn, after_turn_at, opened_without_session, environment, spawned_by
-	          FROM sessions`
+	query := `SELECT id, name, tool, cwd, group_name, status, archived, acked, created_at, last_status_at, agent_session_id, worktree_repo, worktree_branch, agent_launched_at, retired_agent_session_id, relaunch_snapshot, pending_inputs, pending_claimed, parent_id, launch_prompt, last_prompt, tmux_socket, model_provider, model, effort, profile, after_turn, after_turn_at, opened_without_session, environment, spawned_by,
+             (SELECT count(*) FROM human_requests WHERE session_id=sessions.id AND handled=0),
+             COALESCE((SELECT prompt FROM human_requests WHERE session_id=sessions.id AND handled=0 ORDER BY id DESC LIMIT 1),'')
+              FROM sessions`
 	if !includeArchived {
 		query += ` WHERE archived = 0`
 	}
@@ -204,7 +214,7 @@ func (s *Store) ListSessions(includeArchived bool) ([]Session, error) {
 			&sess.AgentSessionID, &sess.WorktreeRepo, &sess.WorktreeBranch,
 			&agentLaunched, &sess.RetiredAgentSessionID, &relaunchSnapshot, &pendingInputs, &pendingClaimed,
 			&sess.ParentID, &sess.LaunchPrompt, &sess.LastPrompt, &sess.TmuxSocket,
-			&sess.Choice.Provider, &sess.Choice.Model, &sess.Choice.Effort, &sess.Choice.Profile, &sess.AfterTurn, &afterTurnAt, &openedWithoutSession, &sess.Environment, &sess.SpawnedBy); err != nil {
+			&sess.Choice.Provider, &sess.Choice.Model, &sess.Choice.Effort, &sess.Choice.Profile, &sess.AfterTurn, &afterTurnAt, &openedWithoutSession, &sess.Environment, &sess.SpawnedBy, &sess.OpenRequests, &sess.OpenPrompt); err != nil {
 			return nil, err
 		}
 		if err := decodeRelaunchSnapshot(relaunchSnapshot, &sess); err != nil {
