@@ -61,3 +61,53 @@ func TestRequestsIgnoreWrappedDeliveryAndItsReply(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestRequestsClippedPrompts(t *testing.T) {
+	const prefix = "Which component in this build is still "
+	full := prefix + "failing?"
+	saved := []store.HumanRequest{{ID: 2, Prompt: prefix}}
+	turns := []agentsession.Exchange{{Prompt: full, Reply: "parser"}}
+	r := mergeRequests(saved, turns)
+	if len(r) != 1 || r[0].Reply != "parser" || r[0].Prompt != full || r[0].Note == "" {
+		t.Fatal(r)
+	}
+	exact := append(saved, store.HumanRequest{ID: 1, Prompt: full})
+	if rows := mergeRequests(exact, turns); !rows[0].Missing || rows[1].Reply != "parser" {
+		t.Fatal(rows)
+	}
+	turns = append(turns, agentsession.Exchange{Prompt: prefix + "pending?", Reply: "storage"})
+	if rows := mergeRequests(saved, turns); !rows[0].Missing {
+		t.Fatal(rows)
+	}
+	if rows := mergeRequests(exact, turns); !rows[0].Missing {
+		t.Fatal("exact reservation hid an ambiguous first line", rows)
+	}
+	saved[0].Prompt = "Which"
+	if rows := mergeRequests(saved, turns[:1]); !rows[0].Missing {
+		t.Fatal(rows)
+	}
+}
+
+func TestRequestsPasteRequiresUniqueTurnAndAnchor(t *testing.T) {
+	saved := []store.HumanRequest{{ID: 2, Prompt: "next"}, {ID: 1, Prompt: "[Pasted text #1 +3 lines]"}}
+	paste := agentsession.Exchange{Prompt: "one\ntwo\nthree\nfour", Reply: "pasted"}
+	turns := []agentsession.Exchange{paste, {Prompt: "next", Reply: "later"}, paste}
+	rows := mergeRequests(saved, turns)
+	if len(rows) != 3 || rows[1].Reply != "pasted" || rows[1].Note == "" || rows[1].Prompt != paste.Prompt {
+		t.Fatal(rows)
+	}
+	if rows := mergeRequests(saved[1:], turns[:1]); !rows[0].Missing {
+		t.Fatal(rows)
+	}
+	if rows := mergeRequests(saved, append([]agentsession.Exchange{paste}, turns...)); !rows[1].Missing {
+		t.Fatal(rows)
+	}
+}
+
+func TestRequestsCoalescedAndSharedReplies(t *testing.T) {
+	saved := []store.HumanRequest{{ID: 3, Prompt: "same"}, {ID: 2, Prompt: "same"}, {ID: 1, Prompt: "earlier"}}
+	rows := mergeRequests(saved, []agentsession.Exchange{{Prompt: "earlier", Reply: "both", Shared: true}, {Prompt: "same", Reply: "once"}})
+	if len(rows) != 3 || rows[0].Note != "" || rows[1].Note == "" || rows[1].Reply != "once" || rows[2].Note == "" {
+		t.Fatal(rows)
+	}
+}

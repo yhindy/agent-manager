@@ -36,6 +36,32 @@ func (m *Model) runRequests(e uiapply.RequestsEffect) tea.Cmd {
 	return m.nextEffectCmd()
 }
 
+func requestRunning(status string) bool {
+	return status == "working" || status == "starting"
+}
+
+// Refresh on completion or a new transcript, never on every status poll.
+func (m *Model) refreshOpenRequests(sessions []store.Session) {
+	s, ok := surfaceOf[*uidialogs.RequestsSurface](m)
+	if !ok || s.Busy {
+		return
+	}
+	prev, ok := m.sessionByID(s.SessionID)
+	if !ok {
+		return
+	}
+	for _, next := range sessions {
+		if next.ID != prev.ID || !next.CreatedAt.Equal(prev.CreatedAt) {
+			continue
+		}
+		if (requestRunning(prev.Status) && !requestRunning(next.Status)) || prev.AgentSessionID != next.AgentSessionID {
+			s.Busy = true
+			m.enqueueEffect(uiapply.RequestsEffect{SessionID: s.SessionID, Created: next.CreatedAt, Gen: s.Gen}, 0, false)
+		}
+		return
+	}
+}
+
 func (m *Model) applyRequests(e uiapply.RequestsEffect, rows []uiapply.RequestRow, err error) {
 	s, ok := surfaceOf[*uidialogs.RequestsSurface](m)
 	if !ok || s.Gen != e.Gen {
@@ -46,18 +72,23 @@ func (m *Model) applyRequests(e uiapply.RequestsEffect, rows []uiapply.RequestRo
 		m.reportErr(err.Error())
 		return
 	}
-	s.Rows = make([]uidialogs.RequestRow, len(rows))
-	for i, row := range rows {
-		s.Rows[i] = uidialogs.RequestRow{ID: row.ID, Prompt: row.Prompt, Reply: row.Reply, Handled: row.Handled}
+	// Keep the same request and page when new history arrives.
+	target := e.Toggle
+	page := 0
+	refreshing := target.Prompt == "" && s.Cursor < len(s.Rows)
+	if refreshing {
+		old := s.Rows[s.Cursor]
+		target.ID, target.Prompt = old.ID, old.Prompt
+		page = s.Page
 	}
+	s.Rows = make([]uidialogs.RequestRow, len(rows))
 	s.Cursor = min(s.Cursor, max(0, len(rows)-1))
 	s.Page = 0
-	if e.Toggle.Prompt != "" {
-		for i, row := range rows {
-			if row.ID == e.Toggle.ID || (e.Toggle.ID == 0 && row.ID != 0 && row.Prompt == e.Toggle.Prompt) {
-				s.Cursor = i
-				break
-			}
+	for i, row := range rows {
+		s.Rows[i] = uidialogs.RequestRow{ID: row.ID, Prompt: row.Prompt, Reply: row.Reply, Handled: row.Handled, Note: row.Note, Pending: row.Pending, Missing: row.Missing}
+		if target.Prompt != "" && ((target.ID != 0 && row.ID == target.ID) || (target.ID == 0 && (row.ID == 0) == refreshing && row.Prompt == target.Prompt)) {
+			s.Cursor, s.Page = i, page
+			target.Prompt = ""
 		}
 	}
 }
@@ -69,6 +100,7 @@ type requestDetail struct {
 	palette theme.Theme
 	width   int
 	lines   []string
+	waiting bool
 }
 
 func (m *Model) requestSummary(raw string) string {
@@ -129,17 +161,32 @@ func (m *Model) paintRequests(s *uidialogs.RequestsSurface, cache *requestDetail
 		lines = append(lines, style.Render(fmt.Sprintf("%s%-8s", mark, state))+text.Render(ansi.Truncate(prompt, max(1, inner-10), "…")))
 	}
 	r := s.Rows[s.Cursor]
-	reply := r.Reply
-	if reply == "" {
-		reply = "No matching reply captured."
-	}
-	if cache.row != r || cache.palette != theme.Current() || cache.width != inner {
+	waiting := r.Pending && requestRunning(sess.Status)
+	if cache.waiting != waiting || cache.row != r || cache.palette != theme.Current() || cache.width != inner {
 		styles := uidialogs.MarkdownStyles{
 			Body: theme.ValueStyle(), Heading: theme.SectionStyle(), Muted: theme.MutedStyle(),
 			Code: theme.ValueStyle().Foreground(theme.ColorAccent2()),
 			Link: theme.ValueStyle().Foreground(theme.ColorAccent()).Underline(true),
 		}
-		*cache = requestDetail{row: r, palette: theme.Current(), width: inner, lines: styles.Exchange(r.Prompt, reply, inner)}
+		reply := r.Reply
+		if reply == "" {
+			reply = "No final reply recorded for this turn."
+			if waiting {
+				reply = "Waiting for the agent to finish this turn…"
+			}
+			if r.Missing {
+				reply = "No reply found in recent conversation history."
+			}
+		}
+		detail := styles.Exchange(r.Prompt, reply, inner)
+		if r.Note != "" {
+			note := strings.Split(ansi.Wrap(r.Note, inner, ""), "\n")
+			for i, line := range note {
+				note[i] = styles.Muted.Render(line)
+			}
+			detail = append(note, detail...)
+		}
+		*cache = requestDetail{row: r, palette: theme.Current(), width: inner, waiting: waiting, lines: detail}
 	}
 	detail := cache.lines
 	pageSize := max(1, room-len(lines)-1)

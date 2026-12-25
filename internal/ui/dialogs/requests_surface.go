@@ -6,9 +6,10 @@ import (
 )
 
 type RequestRow struct {
-	ID            int64
-	Prompt, Reply string
-	Handled       bool
+	ID                  int64
+	Prompt, Reply, Note string
+	Pending, Missing    bool
+	Handled             bool
 }
 
 type RequestsSurface struct {

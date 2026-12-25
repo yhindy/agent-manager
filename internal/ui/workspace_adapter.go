@@ -353,6 +353,7 @@ func (m *Model) routeRefreshMsg(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 					focusExit = m.leaveFocus()
 				}
 			}
+			m.refreshOpenRequests(sessions)
 			m.workspace.sessions = sessions
 			m.workspace.groups = msg.groups
 			m.workspace.groupPaths = msg.groupPaths

@@ -9,14 +9,29 @@ import (
 
 // Exchange contains only the user's text and the last visible answer before
 // the next input. A hidden delivery also ends the preceding exchange.
-type Exchange struct{ Prompt, Reply string }
+type Exchange struct {
+	Prompt, Reply string
+	Shared        bool
+	Pending       bool
+}
 
 func RecentExchanges(style, cwd, id string, clean func(string) string) []Exchange {
 	if !sessionIDPattern.MatchString(id) {
 		return nil
 	}
 	var path string
-	if style == "codex" {
+	switch style {
+	case "antigravity":
+		root := antigravityRoot(managerEnv)
+		if root == "" {
+			return nil
+		}
+		dir := filepath.Join(root, "brain", id, ".system_generated", "logs")
+		path = filepath.Join(dir, "transcript_full.jsonl")
+		if _, err := os.Stat(path); os.IsNotExist(err) {
+			path = filepath.Join(dir, "transcript.jsonl")
+		}
+	case "codex":
 		root := codexRoot(managerEnv)
 		if root == "" {
 			return nil
@@ -29,7 +44,7 @@ func RecentExchanges(style, cwd, id string, clean func(string) string) []Exchang
 		if found, _, err := codexMeta(path); err != nil || found != id {
 			return nil
 		}
-	} else {
+	default:
 		var err error
 		path, err = TranscriptPath(style, cwd, id)
 		if err != nil {
@@ -56,17 +71,39 @@ func RecentExchanges(style, cwd, id string, clean func(string) string) []Exchang
 		_, data, _ = strings.Cut(data, "\n")
 	}
 	var turns []Exchange
-	active := false
+	// Codex can accept several user messages within a single running task.
+	// Only an explicit task boundary allows sharing its final answer.
+	first := -1
+	inTask := false
 	for line := range strings.SplitSeq(data, "\n") {
-		role, text := exchangeText(style, line)
-		if role == "user" {
-			text = clean(text)
-			active = text != ""
-			if active {
-				turns = append(turns, Exchange{Prompt: text})
+		role, value := exchangeText(style, line)
+		switch role {
+		case "start", "end":
+			first = -1
+			inTask = role == "start"
+		case "user":
+			prompt := clean(value)
+			if prompt == "" {
+				first = -1
+				continue
 			}
-		} else if role == "assistant" && active && text != "" {
-			turns[len(turns)-1].Reply = text
+			if !inTask || first < 0 || turns[first].Reply != "" {
+				first = len(turns)
+			}
+			turns = append(turns, Exchange{Prompt: prompt})
+		case "assistant":
+			if first < 0 || value == "" {
+				continue
+			}
+			for i := first; i < len(turns); i++ {
+				turns[i].Reply = value
+				turns[i].Shared = len(turns)-first > 1
+			}
+		}
+	}
+	if first >= 0 {
+		for i := first; i < len(turns); i++ {
+			turns[i].Pending = turns[i].Reply == ""
 		}
 	}
 	return turns[max(0, len(turns)-100):]
@@ -74,7 +111,46 @@ func RecentExchanges(style, cwd, id string, clean func(string) string) []Exchang
 
 func exchangeText(style, line string) (string, string) {
 	switch style {
+	case "antigravity":
+		var e struct {
+			Type, Source, Status, Content string
+			Tools                         []json.RawMessage `json:"tool_calls"`
+		}
+		if !strings.Contains(line, "USER_INPUT") && !strings.Contains(line, "PLANNER_RESPONSE") {
+			return "", ""
+		}
+		if json.Unmarshal([]byte(line), &e) != nil {
+			return "", ""
+		}
+		switch e.Type {
+		case "USER_INPUT":
+			// Never include CLI context, settings or injected tool metadata.
+			body, ok := strings.CutPrefix(strings.TrimSpace(e.Content), "<USER_REQUEST>")
+			end := strings.LastIndex(body, "</USER_REQUEST>")
+			if !ok || end < 0 || e.Source != "USER_EXPLICIT" || e.Status != "DONE" {
+				return "user", ""
+			}
+			return "user", strings.TrimSpace(body[:end])
+		case "PLANNER_RESPONSE":
+			if e.Source == "MODEL" && e.Status == "DONE" && len(e.Tools) == 0 {
+				return "assistant", strings.TrimSpace(e.Content)
+			}
+		}
 	case "codex":
+		if strings.Contains(line, "event_msg") && (strings.Contains(line, "task_started") || strings.Contains(line, "task_complete") || strings.Contains(line, "turn_aborted")) {
+			var event struct {
+				Type    string
+				Payload struct{ Type string }
+			}
+			if json.Unmarshal([]byte(line), &event) == nil && event.Type == "event_msg" {
+				switch event.Payload.Type {
+				case "task_started":
+					return "start", ""
+				case "task_complete", "turn_aborted":
+					return "end", ""
+				}
+			}
+		}
 		var entry struct {
 			Type    string
 			Payload struct {
