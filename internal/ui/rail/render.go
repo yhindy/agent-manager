@@ -340,7 +340,7 @@ func (r renderer) menuButton(selected bool, background string) string {
 }
 
 func (r *renderer) renderTreeRow(row treeRow, selected bool, width, index int, background string) renderedTreeRow {
-	pad := strings.Repeat(" ", railInset)
+	pad := r.dragMark(row)
 	if r.slots != nil {
 		pad = strings.Repeat(" ", slotColumn) + pad
 	}
@@ -420,8 +420,21 @@ func (r renderer) slotContinues(index, slot int) bool {
 	return false
 }
 
+// dragMark fills the row's inset with a mark while a drag holds it or
+// would drop on it, so the move reads without telling two tints apart.
+func (r renderer) dragMark(row treeRow) string {
+	switch {
+	case r.model.reorder.active && row.key() == r.model.reorder.key:
+		return lipgloss.NewStyle().Foreground(lipgloss.Color(r.ctx.Theme.Accent)).Bold(true).Render(r.glyphs().SelectionGlyph)
+	case r.model.reorder.drop != nil && row.key() == r.model.reorder.drop.key:
+		return lipgloss.NewStyle().Foreground(lipgloss.Color(r.ctx.Theme.Accent2)).Bold(true).Render("+")
+	default:
+		return strings.Repeat(" ", railInset)
+	}
+}
+
 func (r renderer) rowHandle(row treeRow, selected bool) string {
-	if row.isRoot() || row.host != "" || r.renaming(row) || r.ctx.MouseDisabled {
+	if row.isRoot() || row.host != "" && row.kind != ConnectionRow || r.renaming(row) || r.ctx.MouseDisabled {
 		return ""
 	}
 	style := lipgloss.NewStyle().Foreground(colorOf(r.palette.restingMark()))
@@ -466,6 +479,12 @@ func (r renderer) renderSession(row treeRow, selected bool, width int, pad, guid
 	}
 	lead := r.slotMark(session, row, pad) + guides + r.sessionGlyph(session) + " "
 	handle := r.rowHandle(row, selected)
+	// Archived rows are all drawn as dead, so dimming them would grey the whole view.
+	if session.Status == "dead" && session.Pending == "" && !session.Archived && !selected {
+		dim := r.ctx.Theme.Subtle
+		r.ctx.Theme.Accent, r.ctx.Theme.Dim, r.palette.theme.Errored = dim, dim, dim
+		nameStyle, r.palette.muted = r.palette.subtle, r.palette.subtle
+	}
 	icon := r.ctx.AgentIcons[session.Tool]
 	if icon != "" {
 		icon = r.palette.muted.Render(icon) + " "

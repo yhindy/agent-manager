@@ -73,7 +73,7 @@ func TestSetKeysRoundTripsBothTables(t *testing.T) {
 		With(keybind.Review, keybindtest.Binding(t))
 	list := keybind.DefaultList().
 		With(keybind.NewSession, keybindtest.Binding(t, "N")).
-		With(keybind.Prompt, keybindtest.Binding(t, "space", "p")).
+		With(keybind.Prompt, keybindtest.Binding(t, "space", "z")).
 		With(keybind.Quit, keybindtest.Binding(t))
 	for _, keys := range []keybind.Table{session, list} {
 		if err := st.SetKeys(keys); err != nil {

@@ -31,12 +31,17 @@ type autoscrollState struct {
 }
 
 type reorderState struct {
-	active     bool
-	lift       int
-	key        string
-	dragging   bool
-	moved      bool
-	offset     int
+	active          bool
+	lift            int
+	key             string
+	dragging        bool
+	fromBody        bool
+	moved           bool
+	offset          int
+	connectionSwaps []Mutation
+	// cancelling holds an Escape pressed while a move was still saving,
+	// so the undo is planned from the moves that actually landed.
+	cancelling bool
 	drop       *dropTarget
 	autoscroll autoscrollState
 }
@@ -102,6 +107,8 @@ const (
 	NewConnection
 	CopyMenu
 	CopyValue
+	MoveUp
+	MoveDown
 )
 
 type Intent struct {
@@ -125,6 +132,7 @@ const (
 	PlaceSession
 	PlaceSessionBefore
 	MoveGroup
+	SwapConnection
 )
 
 // Mutation is a caller-shaped persistence request. Root executes it with
@@ -138,11 +146,18 @@ type Mutation struct {
 	Path          string
 	TargetPath    string
 	GroupSiblings []string
+	// Host is the connection a swap moves and TargetHost the one it trades
+	// places with.
+	Host          string
+	TargetHost    string
 	Collapsed     []string
 	HostCollapsed []HostFold
+	Lift          int
 	OffsetDelta   int
 	Refresh       bool
-	FinishReorder bool
+	// FinishLift is the lift this request puts down, so a reply that lands
+	// after a new lift, even of the same row, leaves that lift alone.
+	FinishLift int
 }
 
 type AutoScrollRequest struct {
@@ -159,6 +174,7 @@ type KeyContext struct {
 	ArrowStep      bool
 	StepInAttaches bool
 	EnterFocuses   bool
+	Saving         bool
 }
 
 type MouseContext struct {

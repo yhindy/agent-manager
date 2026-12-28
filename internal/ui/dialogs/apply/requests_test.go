@@ -2,6 +2,7 @@ package apply
 
 import (
 	"encoding/json"
+	"github.com/YoanWai/agent-manager/clis"
 	"github.com/YoanWai/agent-manager/internal/agentsession"
 	"github.com/YoanWai/agent-manager/internal/launch"
 	"github.com/YoanWai/agent-manager/internal/store"
@@ -36,7 +37,12 @@ func TestRequestsIgnoreWrappedDeliveryAndItsReply(t *testing.T) {
 	}
 	dir := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", dir)
-	path, err := agentsession.ClaudeTranscriptPath(dir, "sample")
+	cfg, err := clis.Default()
+	if err != nil {
+		t.Fatal(err)
+	}
+	log, started := cfg.CLIs["claude"].Exchanges, agentsession.Launch{Cwd: dir}
+	path, err := log.Path(started, "sample")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +62,7 @@ func TestRequestsIgnoreWrappedDeliveryAndItsReply(t *testing.T) {
 	if err := f.Close(); err != nil {
 		t.Fatal(err)
 	}
-	got := agentsession.RecentExchanges("claude", dir, "sample", cleanRequest)
+	got := log.Recent(started, "sample", cleanRequest)
 	if len(got) != 2 || got[0].Prompt != asked || got[0].Reply != "build passed" || got[1].Prompt != "and tests?" {
 		t.Fatal(got)
 	}

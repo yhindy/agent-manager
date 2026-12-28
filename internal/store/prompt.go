@@ -9,7 +9,8 @@ func (s *Store) SetLastPromptForLaunch(expected Session, prompt string) error {
 	return s.recordHumanPrompt(expected, prompt, false)
 }
 
-// RecordQuickSendForLaunch also acknowledges the old alert.
+// RecordQuickSendForLaunch also acknowledges the old alert and clears
+// a flag set by hand, as clearFlag does.
 func (s *Store) RecordQuickSendForLaunch(expected Session, prompt string) error {
 	return s.recordHumanPrompt(expected, prompt, true)
 }
@@ -20,12 +21,16 @@ func (s *Store) recordHumanPrompt(expected Session, prompt string, quick bool) e
 		return err
 	}
 	defer tx.Rollback()
-	result, err := tx.Exec(`UPDATE sessions SET last_prompt = ?, acked = CASE WHEN ? THEN 0 ELSE acked END
+	set := `last_prompt = ?`
+	if quick {
+		set += `, acked = 0, ` + clearFlag
+	}
+	result, err := tx.Exec(`UPDATE sessions SET `+set+`
  WHERE id = ?
  AND (created_at = ? OR (created_at > 0 AND created_at < ? AND created_at = ?))
  AND (agent_launched_at = ? OR (agent_launched_at > 0 AND agent_launched_at < ? AND agent_launched_at = ?))
  AND tmux_socket = ?`,
-		prompt, quick, expected.ID,
+		prompt, expected.ID,
 		encodeTime(expected.CreatedAt), secondsCeiling, expected.CreatedAt.Unix(),
 		encodeTime(expected.AgentLaunchedAt), secondsCeiling, expected.AgentLaunchedAt.Unix(), expected.TmuxSocket)
 	if err != nil {

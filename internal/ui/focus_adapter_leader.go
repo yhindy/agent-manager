@@ -42,8 +42,7 @@ func (m *Model) leaderKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 	switch {
 	case leader.Has(name):
 		if m.focused() {
-			_, cmd := m.handleFocusKey(msg)
-			return cmd, true
+			return m.forwardAfterLeader(msg), true
 		}
 		if m.quickBarOnTop() {
 			cmd, _ := m.surfaceKey(msg)
@@ -67,8 +66,8 @@ func (m *Model) leaderKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 		// leader before it, rather than vanishing: a terminal that sends
 		// the leader for a key of its own (iTerm's cmd+← sends ctrl+a, the
 		// shell's start of line) would otherwise eat the key after it.
-		_, sendLeader := m.handleFocusKey(m.leaderPress())
-		_, sendKey := m.handleFocusKey(msg)
+		sendLeader := m.forwardAfterLeader(m.leaderPress())
+		sendKey := m.forwardAfterLeader(msg)
 		return tea.Sequence(sendLeader, sendKey), true
 	case m.quickBarOnTop():
 		// The prompt bar edits text: the leader and the key both reach it,
@@ -78,6 +77,14 @@ func (m *Model) leaderKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 		return tea.Sequence(sendLeader, sendKey), true
 	}
 	return nil, true
+}
+
+// forwardAfterLeader sends a key to the focused agent and redraws: a
+// forwarded key keeps the frame as drawn, which still shows leaderHint.
+func (m *Model) forwardAfterLeader(msg tea.KeyMsg) tea.Cmd {
+	_, cmd := m.handleFocusKey(msg)
+	m.layout.keepFrame = false
+	return cmd
 }
 
 // quickBarOnTop is whether the docked prompt bar is the surface on top.

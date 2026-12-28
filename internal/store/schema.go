@@ -174,6 +174,7 @@ CREATE TABLE IF NOT EXISTS settings (
 		`CREATE INDEX IF NOT EXISTS requests_open ON human_requests(session_id, handled, id)`,
 		`CREATE TRIGGER IF NOT EXISTS delete_human_requests AFTER DELETE ON sessions
            BEGIN DELETE FROM human_requests WHERE session_id=OLD.id; END`,
+		`ALTER TABLE sessions ADD COLUMN flagged INTEGER NOT NULL DEFAULT 0`,
 	}
 	for _, migration := range migrations {
 		if _, err := s.db.Exec(migration); err != nil {

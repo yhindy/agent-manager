@@ -49,8 +49,12 @@ func (e RequestsEffect) Run(s Services) (uieffects.Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	style := s.Sources.Config.Tools[sess.Tool].SessionReport
-	turns := agentsession.RecentExchanges(style, sess.Cwd, sess.AgentSessionID, cleanRequest)
+	cli := s.Sources.Config.CLIs[sess.Tool]
+	started, err := launch.Of(db, sess, cli)
+	if err != nil {
+		return nil, err
+	}
+	turns := cli.Exchanges.Recent(started, sess.AgentSessionID, cleanRequest)
 	if sess.SpawnedBy != "" && len(turns) > 0 && strings.TrimSpace(launch.DeliveredPrompt(sess.LaunchPrompt)) == turns[0].Prompt {
 		turns = turns[1:]
 	}
