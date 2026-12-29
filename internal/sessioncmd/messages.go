@@ -201,6 +201,9 @@ func (s *Sessions) send(targetID, message string, resolveSender func(*runtime) (
 	if err := runtime.deliverable(target); err != nil {
 		return SendResult{}, err
 	}
+	if err := runtime.checkSend(sender, target, message); err != nil {
+		return SendResult{}, err
+	}
 	now := time.Now()
 	id, err := runtime.store.Enqueue(store.InboxMessage{
 		SessionID:   target.ID,

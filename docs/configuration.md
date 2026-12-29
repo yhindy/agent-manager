@@ -98,6 +98,17 @@ A `notify_command` from an older release is copied into `hooks.toml` the next ti
 
 Archiving a group writes every session under that group, including one created in the moment between the list and the write. That new session is archived and gets no event. Subscribers that care about the group should read the session list again.
 
+## Send check
+
+`send_check` names a program that decides whether a message from one agent to another may be queued. It is empty by default, and only the shell sets it:
+
+```bash
+agent-manager settings set send_check /path/to/program
+agent-manager settings set send_check ''
+```
+
+The program runs for every `send` and `send_session`, with no arguments and one JSON object on stdin: `sender` and `target`, each with `id`, `name`, `group` and `spawned_by`, and `message`. A sender with no session on this machine has an empty `id`. Exit status 10 refuses the message, and what the program printed is the reason the sender reads. Any other exit status queues it. A program that is missing, fails or takes more than 5 seconds is recorded with the hook failures, and the message is queued. It runs as you, in the sender's process, so an MCP server that was started by an older version does not run it until its session restarts.
+
 ## Export and import
 
 Move the manager's configuration between machines with JSON files.

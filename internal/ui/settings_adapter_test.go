@@ -1938,6 +1938,7 @@ func TestSettingKeysMatchTheStore(t *testing.T) {
 		uisettings.DefaultToolSetting:  store.DefaultToolSetting,
 		uisettings.CoordinationSetting: store.CoordinationSetting,
 		uisettings.EditorSetting:       store.EditorSetting,
+		uisettings.SendCheckSetting:    store.SendCheckKey,
 		uisettings.HiddenToolsSetting:  store.HiddenToolsSetting,
 		uisettings.ArrowStepSetting:    store.ArrowStepSetting,
 	} {

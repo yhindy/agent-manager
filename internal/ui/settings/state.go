@@ -54,6 +54,9 @@ const (
 	// imports. The command now lives in hooks.toml, and a non-empty
 	// settings set is refused.
 	NotifyCommandSetting = "notify_command"
+	// SendCheckSetting is the command store.SendCheckKey names. It runs a
+	// program, so the shell alone sets it.
+	SendCheckSetting = "send_check"
 	// HiddenToolsSetting lists CLI tools omitted from new-session pickers
 	// (comma-separated names). Empty means every configured tool is shown.
 	HiddenToolsSetting = "hidden_tools"

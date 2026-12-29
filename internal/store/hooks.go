@@ -17,6 +17,9 @@ const (
 	HookFailuresKey            = "hook_failures"
 	HooksConfigErrorKey        = "hooks_config_error"
 	HooksShownKey              = "hooks_shown"
+	// SendCheckKey names the command that may refuse a message between
+	// agents before it is queued. Empty queues every message.
+	SendCheckKey = "send_check"
 )
 
 const hookFailureCap = 20
