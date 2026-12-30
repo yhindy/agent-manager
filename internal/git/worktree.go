@@ -426,6 +426,42 @@ func (d *Driver) RemoveWorktreeIfClean(root, path, branch, baseOverride string) 
 	return true, nil
 }
 
+// RestoreWorktree puts back a session's worktree that was removed when the
+// session was archived: on its branch when that still exists, else on a new
+// branch of that name from the base, as a branch already merged is deleted
+// with its worktree. A path that exists is left alone.
+func (d *Driver) RestoreWorktree(root, path, branch, baseOverride string) error {
+	if _, err := os.Stat(path); err == nil {
+		return nil
+	} else if !os.IsNotExist(err) {
+		return err
+	}
+	// A worktree deleted by hand still holds its branch until pruned.
+	if _, err := d.run(root, "worktree", "prune"); err != nil {
+		return err
+	}
+	tip, err := d.localBranchTip(root, branch)
+	if err != nil {
+		return err
+	}
+	if tip != "" {
+		_, err = d.run(root, "worktree", "add", path, branch)
+	} else {
+		base, baseErr := d.worktreeBase(root, baseOverride)
+		if baseErr != nil {
+			return baseErr
+		}
+		if base == "" {
+			return fmt.Errorf("no base ref in %s to restore %s from", root, branch)
+		}
+		_, err = d.run(root, "worktree", "add", "-b", branch, path, base)
+	}
+	if err != nil {
+		return err
+	}
+	return d.copyIncluded(root, path)
+}
+
 // localBranchTip resolves a local branch, or returns "" when it no longer
 // exists, as after a rename by hand.
 func (d *Driver) localBranchTip(root, branch string) (string, error) {

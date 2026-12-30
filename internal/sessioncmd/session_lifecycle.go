@@ -152,7 +152,10 @@ func (s *Sessions) Archive(sessionID, targetID string, archived bool) (Session, 
 		return Session{}, err
 	}
 	defer runtime.Close()
-	lifecycle, err := s.lifecycle(runtime, nil)
+	// Archiving frees a session's worktree and restoring puts it back,
+	// which takes git; without it the worktree is only left in place.
+	gitDriver, _ := s.newGit()
+	lifecycle, err := s.lifecycle(runtime, gitDriver)
 	if err != nil {
 		return Session{}, err
 	}

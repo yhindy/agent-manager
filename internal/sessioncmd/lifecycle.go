@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 	"time"
@@ -153,6 +154,45 @@ func (l *Lifecycle) createPane(sess store.Session, command string, env map[strin
 		return err
 	}
 	return l.runtime.Driver.Create(sess.ID, sess.Cwd, command, env, size.Width, size.Height)
+}
+
+// archiveWorktree frees the disk an archived session's worktree holds when
+// nothing in it would be lost: no uncommitted or untracked files, and every
+// commit merged or pushed. A worktree a session still running uses stays.
+// Restoring the session puts the worktree back.
+func (l *Lifecycle) archiveWorktree(sess store.Session) {
+	if sess.WorktreeRepo == "" || l.runtime.Git == nil {
+		return
+	}
+	sessions, err := l.runtime.Store.ListSessions(true)
+	if err != nil {
+		return
+	}
+	for _, other := range sessions {
+		if other.ID != sess.ID && !other.Archived && other.Cwd == sess.Cwd {
+			return
+		}
+	}
+	l.discardWorktree(sess)
+}
+
+// restoreWorktree puts back the worktree archiveWorktree removed, so the
+// session starts where it left off.
+func (l *Lifecycle) restoreWorktree(sess store.Session) error {
+	if sess.WorktreeRepo == "" || l.runtime.Git == nil {
+		return nil
+	}
+	if _, err := os.Stat(sess.Cwd); err == nil {
+		return nil
+	}
+	base, err := groupBase(l.runtime.Store, sess.Group)
+	if err != nil {
+		return err
+	}
+	if err := l.runtime.Git.RestoreWorktree(sess.WorktreeRepo, sess.Cwd, sess.WorktreeBranch, base); err != nil {
+		return fmt.Errorf("restore the worktree of %s: %w", sess.Name, err)
+	}
+	return nil
 }
 
 func (l *Lifecycle) discardWorktree(sess store.Session) {
@@ -659,6 +699,9 @@ func (l *Lifecycle) ArchiveForHuman(selection ArchiveSelection) (ArchiveResult, 
 			l.emitArchived(archived[i], selection.Reason, true)
 		}
 	}
+	for _, sess := range archived {
+		l.archiveWorktree(sess)
+	}
 	return partial(archived, true), nil
 }
 
@@ -697,6 +740,9 @@ func (l *Lifecycle) RestoreForHuman(selection ArchiveSelection, pane PaneSize) (
 			}
 			current, err := l.runtime.Store.RequireSession(sess.ID)
 			if err != nil {
+				return partial(), err
+			}
+			if err := l.restoreWorktree(current); err != nil {
 				return partial(), err
 			}
 			result, err := l.revive(current, pane, lifecyclehook.ReasonRestore, resumeOverride{})

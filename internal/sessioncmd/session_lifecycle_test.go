@@ -618,6 +618,90 @@ func TestSessionsDeleteKeepsAWorktreeAnotherSessionUses(t *testing.T) {
 	}
 }
 
+// Archiving frees a worktree nothing would be lost from, and restoring the
+// session puts it back so the agent starts where it was.
+func TestSessionsArchiveRemovesACleanWorktreeAndRestoreBringsItBack(t *testing.T) {
+	h := newSessionHarness(t)
+	repo := newGitRepo(t)
+	wanted := true
+	created, err := h.sessions.Create(h.caller.ID, CreateSessionOptions{Name: "done-worker", Directory: repo, Worktree: &wanted})
+	testenv.Must(t, err)
+	if _, err := h.sessions.Archive(h.caller.ID, created.ID, true); err != nil {
+		t.Fatalf("Archive: %v", err)
+	}
+	if _, err := os.Stat(created.Directory); !os.IsNotExist(err) {
+		t.Fatalf("archived worktree still on disk: %v", err)
+	}
+	restored, err := h.sessions.Archive(h.caller.ID, created.ID, false)
+	if err != nil {
+		t.Fatalf("restore: %v", err)
+	}
+	if !restored.Running || restored.Directory != created.Directory {
+		t.Fatalf("restored = %+v", restored)
+	}
+	head := exec.Command("git", "symbolic-ref", "--short", "HEAD")
+	head.Dir = created.Directory
+	out, err := head.Output()
+	if err != nil || strings.TrimSpace(string(out)) != created.Branch {
+		t.Fatalf("restored worktree branch = %q err=%v, want %s", out, err, created.Branch)
+	}
+}
+
+// A pushed branch that is not merged yet keeps its ref, so the restored
+// worktree is back on the work.
+func TestSessionsRestorePutsAPushedBranchBack(t *testing.T) {
+	h := newSessionHarness(t)
+	repo := newGitRepo(t)
+	wanted := true
+	created, err := h.sessions.Create(h.caller.ID, CreateSessionOptions{Name: "pushed-worker", Directory: repo, Worktree: &wanted})
+	testenv.Must(t, err)
+	git := func(dir string, args ...string) string {
+		t.Helper()
+		cmd := exec.Command("git", args...)
+		cmd.Dir = dir
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	testenv.Must(t, os.WriteFile(filepath.Join(created.Directory, "work.txt"), []byte("done"), 0o644))
+	git(created.Directory, "add", "work.txt")
+	git(created.Directory, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "work")
+	tip := git(created.Directory, "rev-parse", "HEAD")
+	git(repo, "update-ref", "refs/remotes/origin/"+created.Branch, tip)
+	if _, err := h.sessions.Archive(h.caller.ID, created.ID, true); err != nil {
+		t.Fatalf("Archive: %v", err)
+	}
+	if _, err := os.Stat(created.Directory); !os.IsNotExist(err) {
+		t.Fatalf("a pushed worktree should be freed: %v", err)
+	}
+	if _, err := h.sessions.Archive(h.caller.ID, created.ID, false); err != nil {
+		t.Fatalf("restore: %v", err)
+	}
+	if got := git(created.Directory, "rev-parse", "HEAD"); got != tip {
+		t.Fatalf("restored HEAD = %s, want the pushed work %s", got, tip)
+	}
+	if _, err := os.Stat(filepath.Join(created.Directory, "work.txt")); err != nil {
+		t.Fatalf("restored worktree lost the committed file: %v", err)
+	}
+}
+
+func TestSessionsArchiveKeepsAWorktreeWithUnsavedWork(t *testing.T) {
+	h := newSessionHarness(t)
+	repo := newGitRepo(t)
+	wanted := true
+	created, err := h.sessions.Create(h.caller.ID, CreateSessionOptions{Name: "draft-worker", Directory: repo, Worktree: &wanted})
+	testenv.Must(t, err)
+	testenv.Must(t, os.WriteFile(filepath.Join(created.Directory, "work.txt"), []byte("draft"), 0o644))
+	if _, err := h.sessions.Archive(h.caller.ID, created.ID, true); err != nil {
+		t.Fatalf("Archive: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(created.Directory, "work.txt")); err != nil {
+		t.Fatalf("the unsaved work must stay: %v", err)
+	}
+}
+
 // newWorkerWithTerminal spawns an agent with a terminal nested under it.
 func newWorkerWithTerminal(t *testing.T, h *sessionHarness) (Session, Terminal) {
 	t.Helper()
